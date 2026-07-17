@@ -1,0 +1,6 @@
+{
+  "appId": "com.tiffinfood.app",
+  "appName": "TiffinFood",
+  "webDir": ".",
+  "bundledWebRuntime": false
+}
