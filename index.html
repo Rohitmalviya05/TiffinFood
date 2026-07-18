@@ -1,641 +1,936 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>TiffinConnect</title>
-    <!-- Favicon -->
-    <link rel="icon" type="image/png" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍱</text></svg>">
-    <!-- Style Sheet -->
-    <link rel="stylesheet" href="style.css?v=3">
-    <!-- FontAwesome for Native-Looking Mobile Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- Remote Debugging Script Error Catcher -->
-    <script>
-        window.onerror = function(message, source, lineno, colno, error) {
-            // Write the error directly to the Python server task log via a GET query
-            const errorMsg = encodeURIComponent(message);
-            const errorFile = encodeURIComponent(source.split("/").pop());
-            fetch('/browser-error-log?message=' + errorMsg + '&file=' + errorFile + '&line=' + lineno)
-                .catch(() => {}); // ignore 404 response
-                
-            const errorDiv = document.createElement('div');
-            errorDiv.style.position = 'fixed';
-            errorDiv.style.top = '0';
-            errorDiv.style.left = '50%';
-            errorDiv.style.transform = 'translateX(-50%)';
-            errorDiv.style.width = '100%';
-            errorDiv.style.maxWidth = '480px';
-            errorDiv.style.backgroundColor = '#ff4d4d';
-            errorDiv.style.color = '#fff';
-            errorDiv.style.padding = '1rem';
-            errorDiv.style.zIndex = '999999';
-            errorDiv.style.fontFamily = 'monospace';
-            errorDiv.style.fontSize = '0.8rem';
-            errorDiv.style.lineHeight = '1.4';
-            errorDiv.style.boxShadow = '0 4px 10px rgba(0,0,0,0.2)';
-            errorDiv.innerHTML = '<strong>App Error:</strong> ' + message + '<br><span style="opacity: 0.8; font-size: 0.7rem;">File: ' + source.split("/").pop() + ' (Line ' + lineno + ')</span>';
-            document.body.appendChild(errorDiv);
-            return false;
-        };
-    </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TiffinConnect — Hostel Food Delivery Network</title>
+  <meta name="description" content="Connecting Indore & Kota coaching students with verified local tiffin centers. Custom meal plans, skip meals to save money.">
+  <meta name="theme-color" content="#FF6B35">
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍱</text></svg>">
+  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <script>
+    window.onerror = function(msg, src, line) {
+      const d = document.createElement('div');
+      d.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#F43F5E;color:#fff;padding:0.9rem 1rem;z-index:999999;font-family:monospace;font-size:0.75rem;line-height:1.5;';
+      d.innerHTML = '<strong>JS Error:</strong> ' + msg + '<br><span style="opacity:0.75;">' + (src||'').split('/').pop() + ' line ' + line + '</span>';
+      document.body?.appendChild(d);
+      fetch('/browser-error-log?message=' + encodeURIComponent(msg) + '&file=' + encodeURIComponent((src||'').split('/').pop()) + '&line=' + line).catch(()=>{});
+      return false;
+    };
+  </script>
 </head>
 <body class="logged-out">
 
-    <!-- Native Mobile Splash Screen -->
-    <div id="splashScreen" class="splash-screen">
-        <div class="splash-content">
-            <img class="splash-app-icon" src="assets/app_icon.png" alt="TiffinFood App Icon">
-            <h1 class="splash-logo-text" data-i18n="appName">TiffinFood</h1>
-            <p class="splash-tagline" data-i18n="splashTagline">Hostel Food Delivery Network</p>
-            <div class="splash-loader"></div>
-        </div>
+<!-- ════════════════════════════════════════ -->
+<!-- SPLASH SCREEN                           -->
+<!-- ════════════════════════════════════════ -->
+<div id="splashScreen" class="splash-screen">
+  <div class="splash-content">
+    <img class="splash-app-icon" src="assets/app_icon.png" alt="TiffinConnect">
+    <h1 class="splash-logo-text">TiffinConnect</h1>
+    <p class="splash-tagline">Hostel Food · Ghar Ka Swad</p>
+    <div class="splash-loader"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════ -->
+<!-- TOAST NOTIFICATION                      -->
+<!-- ════════════════════════════════════════ -->
+<div id="toastNotification" class="toast">
+  <i class="fa-solid fa-circle-check"></i>
+  <span>Notification</span>
+</div>
+
+<!-- ════════════════════════════════════════ -->
+<!-- MODAL OVERLAY                           -->
+<!-- ════════════════════════════════════════ -->
+<div id="modalOverlay" class="modal-overlay">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+    <h3 class="modal-title">Modal Title</h3>
+    <div class="modal-body">Content here.</div>
+    <div class="modal-footer">
+      <button class="btn-secondary w-full flex-center" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════ -->
+<!-- APP HEADER                              -->
+<!-- ════════════════════════════════════════ -->
+<header class="app-header">
+  <div class="app-logo" onclick="routeTo('home')">
+    <img src="assets/app_icon.png" alt="Logo">
+    <span>TiffinConnect</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:0.5rem;">
+    <button id="langToggleBtn" onclick="toggleLanguage()">HI</button>
+    <span id="navUserLabel" class="app-user-label logged-in-only"></span>
+    <button class="btn-primary logged-out-only" style="padding:0.35rem 0.85rem;font-size:0.75rem;" onclick="routeTo('auth')">
+      <i class="fa-solid fa-right-to-bracket"></i> Log In
+    </button>
+  </div>
+</header>
+
+<!-- ════════════════════════════════════════ -->
+<!-- BOTTOM NAVIGATION                       -->
+<!-- ════════════════════════════════════════ -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-item" data-view="home">
+    <i class="fa-solid fa-house"></i>
+    <span>Home</span>
+  </div>
+  <div class="bottom-nav-item student-only" data-view="explore">
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <span>Explore</span>
+  </div>
+  <div class="bottom-nav-item student-only" data-view="subscriptions">
+    <i class="fa-solid fa-bowl-food"></i>
+    <span>My Subs</span>
+  </div>
+  <div class="bottom-nav-item provider-only" data-view="provider">
+    <i class="fa-solid fa-chart-line"></i>
+    <span>Dashboard</span>
+  </div>
+  <div class="bottom-nav-item logged-out-only" data-view="auth">
+    <i class="fa-solid fa-right-to-bracket"></i>
+    <span>Log In</span>
+  </div>
+  <div class="bottom-nav-item logged-in-only" onclick="logoutUser()" style="cursor:pointer;">
+    <i class="fa-solid fa-right-from-bracket"></i>
+    <span>Log Out</span>
+  </div>
+</nav>
+
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- VIEW 1: AUTH — LOGIN / REGISTER                    -->
+<!-- ════════════════════════════════════════════════════ -->
+<div id="authView" class="app-view active">
+  <div class="auth-mobile-container">
+
+    <!-- Brand Block -->
+    <div style="display:flex;align-items:center;gap:0.85rem;margin-top:0.5rem;">
+      <img src="assets/app_icon.png" alt="logo" style="width:52px;height:52px;border-radius:14px;box-shadow:0 6px 20px rgba(255,107,53,0.35);">
+      <div>
+        <div style="font-size:1.3rem;font-weight:900;background:linear-gradient(135deg,#FF6B35,#FF4500);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-0.02em;">TiffinConnect</div>
+        <div style="font-size:0.75rem;color:var(--text-light);">Ghar Ka Khana · Hostel Tak 🍱</div>
+      </div>
     </div>
 
-    <!-- Dynamic Toast Notification -->
-    <div id="toastNotification" class="toast">
-        <i class="fa-solid fa-circle-check"></i>
-        <span>Notification Message</span>
+    <!-- Auth Card -->
+    <div class="auth-card glass-panel">
+      <!-- Tabs -->
+      <div class="auth-tabs">
+        <button class="auth-tab-btn active" id="tabLogin">Log In</button>
+        <button class="auth-tab-btn" id="tabRegister">Create Account</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div id="loginFormContainer">
+        <form id="loginForm" class="auth-form">
+          <div class="form-group">
+            <label><i class="fa-solid fa-envelope" style="color:var(--primary);margin-right:0.3rem;"></i>Email Address</label>
+            <input class="form-control" type="email" id="loginEmail" placeholder="e.g. student@gmail.com" required>
+          </div>
+          <div class="form-group">
+            <label><i class="fa-solid fa-lock" style="color:var(--primary);margin-right:0.3rem;"></i>Password</label>
+            <input class="form-control" type="password" id="loginPassword" placeholder="••••••••" required>
+          </div>
+
+          <div class="demo-hint">
+            <strong>Demo Student:</strong> student@gmail.com / password<br>
+            <strong>Demo Provider:</strong> provider@gmail.com / password
+          </div>
+
+          <button type="submit" class="btn-primary w-full flex-center" style="padding:0.8rem;">
+            Sign In <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </form>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div id="registerFormContainer" style="display:none;">
+        <form id="registerForm" class="auth-form">
+          <div class="form-group">
+            <label>I am registering as:</label>
+            <div class="role-select-container">
+              <div class="role-btn active" id="roleStudentBtn" data-role="student">
+                <i class="fa-solid fa-user-graduate"></i>
+                <span>Student</span>
+              </div>
+              <div class="role-btn" id="roleProviderBtn" data-role="provider">
+                <i class="fa-solid fa-kitchen-set"></i>
+                <span>Tiffin Center</span>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label><i class="fa-solid fa-envelope" style="color:var(--primary);margin-right:0.3rem;"></i>Email Address</label>
+            <input class="form-control" type="email" id="registerEmail" placeholder="e.g. rahul@gmail.com" required>
+          </div>
+          <div class="form-group">
+            <label><i class="fa-solid fa-lock" style="color:var(--primary);margin-right:0.3rem;"></i>Password</label>
+            <input class="form-control" type="password" id="registerPassword" placeholder="Min 6 characters" required>
+          </div>
+          <button type="submit" class="btn-primary w-full flex-center" style="padding:0.8rem;">
+            Create Account <i class="fa-solid fa-user-plus"></i>
+          </button>
+        </form>
+      </div>
     </div>
 
-    <!-- Modal Overlay Simulator -->
-    <div id="modalOverlay" class="modal-overlay">
-        <div class="modal-content">
-            <button class="modal-close" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
-            <h3 class="modal-title">Modal Title</h3>
-            <div class="modal-body">
-                Modal content body.
+    <!-- Trust Badges -->
+    <div style="display:flex;justify-content:center;gap:1.5rem;padding:0.5rem 0;">
+      <div style="text-align:center;">
+        <div style="font-size:1.2rem;">🔒</div>
+        <div style="font-size:0.65rem;color:var(--text-light);margin-top:0.2rem;">Secure</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:1.2rem;">✅</div>
+        <div style="font-size:0.65rem;color:var(--text-light);margin-top:0.2rem;">Verified</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:1.2rem;">⚡</div>
+        <div style="font-size:0.65rem;color:var(--text-light);margin-top:0.2rem;">Instant</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- VIEW 2: PROVIDER ONBOARDING                        -->
+<!-- ════════════════════════════════════════════════════ -->
+<div id="providerOnboardView" class="app-view">
+  <div class="onboarding-wrapper">
+    <div class="glass-panel" style="padding:1.5rem;">
+      <div class="badge-tag" style="margin-bottom:0.75rem;">🍳 Kitchen Setup</div>
+      <h2 style="font-size:1.5rem;margin-bottom:0.4rem;">List Your Kitchen</h2>
+      <p style="font-size:0.82rem;margin-bottom:1.25rem;">
+        Registered as <strong id="obEmailDisplay" style="color:var(--primary);"></strong>. Fill in your kitchen details to go live.
+      </p>
+
+      <form id="onboardForm" class="auth-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Kitchen Name</label>
+            <input class="form-control" type="text" id="obKitchenName" placeholder="e.g. Mom's Magic Kitchen" required>
+          </div>
+          <div class="form-group">
+            <label>Locality / Area</label>
+            <input class="form-control" type="text" id="obLocality" placeholder="e.g. Vijay Nagar, Indore" required>
+          </div>
+          <div class="form-group">
+            <label>Monthly Price (₹)</label>
+            <input class="form-control" type="number" id="obPrice" placeholder="e.g. 2800" required>
+          </div>
+          <div class="form-group">
+            <label>Food Category</label>
+            <select class="form-control" id="obPrefSelect">
+              <option value="veg">Pure Vegetarian</option>
+              <option value="nonveg">Non-Veg Options</option>
+              <option value="both" selected>Both Veg &amp; Non-Veg</option>
+            </select>
+          </div>
+          <div class="form-group full-width">
+            <label>Available Meal Slots</label>
+            <div style="display:flex;gap:1.25rem;flex-wrap:wrap;margin-top:0.25rem;">
+              <label class="filter-option"><input type="checkbox" id="obMealBf" checked> Breakfast</label>
+              <label class="filter-option"><input type="checkbox" id="obMealLunch" checked> Lunch</label>
+              <label class="filter-option"><input type="checkbox" id="obMealDinner" checked> Dinner</label>
             </div>
-            <div class="modal-footer">
-                <button class="btn-secondary" onclick="closeModal()">Close</button>
-            </div>
+          </div>
+          <div class="form-group full-width">
+            <label>Kitchen Story &amp; Hygiene</label>
+            <textarea class="form-control" id="obDesc" rows="3" placeholder="Tell students about your kitchen — food variety, cleanliness, delivery area..." required></textarea>
+          </div>
         </div>
+        <button type="submit" class="btn-primary w-full flex-center" style="padding:0.85rem;margin-top:0.75rem;">
+          Publish Kitchen <i class="fa-solid fa-circle-check"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- VIEW 3: HOME / LANDING                             -->
+<!-- ════════════════════════════════════════════════════ -->
+<div id="homeView" class="app-view">
+
+  <!-- ── Hero Section ── -->
+  <section class="hero-section">
+
+    <div class="hero-headline-block">
+      <div class="badge-tag" style="margin-bottom:0.75rem;">🔥 Now Live in Indore &amp; Kota</div>
+      <h1 class="hero-title">Ghar Ka <span>Tiffin</span>,<br>Hostel Tak.</h1>
+      <p class="hero-subtitle" style="margin-top:0.75rem;">
+        Connecting coaching students with verified home-style kitchens. Custom plans, skip meals, save money.
+      </p>
+      <div class="live-specials-banner" style="margin-top:0.85rem;">
+        <span class="specials-pulse"></span>
+        <p id="dynamicSpecialsText">Loading today's specials...</p>
+      </div>
     </div>
 
-    <!-- Native App-Like Top Header -->
-    <header class="app-header">
-        <div class="app-logo" onclick="routeTo('home')">
-            <img src="assets/app_icon.png" alt="TiffinFood Logo Icon" style="height: 28px; width: auto; object-fit: contain;"> <span data-i18n="appName">TiffinFood</span>
+    <!-- Search Bar -->
+    <div class="search-container">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+        <div class="search-field">
+          <span class="search-label">City</span>
+          <select id="searchCity">
+            <option value="">All Cities</option>
+            <option value="Indore" selected>Indore</option>
+            <option value="Kota">Kota</option>
+          </select>
         </div>
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <button id="langToggleBtn" class="btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; font-weight: 700; border-radius: 50px;" onclick="toggleLanguage()">HI</button>
-            <span id="navUserLabel" class="app-user-label logged-in-only"></span>
-            <button class="btn-primary logged-out-only" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick="routeTo('auth')" data-i18n="login">Log In</button>
+        <div class="search-field">
+          <span class="search-label">Hostel Area</span>
+          <input type="text" id="searchQuery" placeholder="e.g. Vijay Nagar...">
         </div>
-    </header>
-
-    <!-- Mobile Bottom Navigation Bar (Handled on all devices) -->
-    <div class="bottom-nav">
-        <div class="bottom-nav-item active" data-view="home">
-            <i class="fa-solid fa-house"></i>
-            <span data-i18n="navHome">Home</span>
-        </div>
-        <div class="bottom-nav-item student-only" data-view="explore">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <span data-i18n="navSearch">Search</span>
-        </div>
-        <div class="bottom-nav-item student-only" data-view="subscriptions">
-            <i class="fa-solid fa-bowl-food"></i>
-            <span data-i18n="navMySubs">My Subs</span>
-        </div>
-        <div class="bottom-nav-item provider-only" data-view="provider">
-            <i class="fa-solid fa-chart-line"></i>
-            <span data-i18n="navDashboard">Dashboard</span>
-        </div>
-        <div class="bottom-nav-item logged-out-only" data-view="auth">
-            <i class="fa-solid fa-right-to-bracket"></i>
-            <span data-i18n="navLogin">Log In</span>
-        </div>
-        <div class="bottom-nav-item logged-in-only" onclick="logoutUser()">
-            <i class="fa-solid fa-right-from-bracket"></i>
-            <span data-i18n="navLogout">Log Out</span>
-        </div>
+      </div>
+      <button class="search-btn" id="heroSearchBtn">
+        <i class="fa-solid fa-magnifying-glass"></i> Find Kitchens Near Me
+      </button>
     </div>
 
+    <!-- Pathway Cards -->
+    <div style="display:flex;flex-direction:column;gap:0.75rem;">
+      <div class="landing-pathway-card glass-panel">
+        <h3><i class="fa-solid fa-user-graduate" style="color:var(--secondary);"></i> For Students</h3>
+        <p style="font-size:0.82rem;">Find home-style kitchens near your hostel. Customize meals, skip Sundays, save ₹800/month.</p>
+        <button class="btn-primary student-only" style="padding:0.5rem 1rem;font-size:0.78rem;align-self:flex-start;margin-top:0.25rem;" onclick="routeTo('explore')">
+          Search Kitchens <i class="fa-solid fa-chevron-right"></i>
+        </button>
+        <button class="btn-primary logged-out-only" style="padding:0.5rem 1rem;font-size:0.78rem;align-self:flex-start;margin-top:0.25rem;" onclick="routeTo('auth')">
+          Get Started <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+      <div class="landing-pathway-card glass-panel">
+        <h3><i class="fa-solid fa-kitchen-set" style="color:var(--primary);"></i> For Tiffin Centers</h3>
+        <p style="font-size:0.82rem;">Join our network, digitize subscriptions, manage daily menus and grow your customer base.</p>
+        <button class="btn-secondary" style="padding:0.5rem 1rem;font-size:0.78rem;align-self:flex-start;margin-top:0.25rem;" onclick="routeTo('provider')">
+          Register Kitchen <i class="fa-solid fa-circle-plus"></i>
+        </button>
+      </div>
+    </div>
+  </section>
 
-    <!-- ========================================== -->
-    <!-- VIEW 1: AUTHENTICATION (MOBILE CARD SCREEN) -->
-    <!-- ========================================== -->
-    <div id="authView" class="app-view active">
-        <div class="auth-mobile-container">
-            <div class="auth-mobile-header">
-                <h2>Welcome Partner</h2>
-                <p>Register or log in to connect with students</p>
-            </div>
+  <!-- ── Animated Stats ── -->
+  <section class="stats-section">
+    <div class="stats-grid">
+      <div class="stat-card glass-panel">
+        <div class="stat-number" data-target="120">0+</div>
+        <div class="stat-title">Verified Kitchens</div>
+        <div class="stat-desc">FSSAI certified partners</div>
+      </div>
+      <div class="stat-card glass-panel">
+        <div class="stat-number">₹800</div>
+        <div class="stat-title">Avg Monthly Savings</div>
+        <div class="stat-desc">Auto-deducted for skipped meals</div>
+      </div>
+      <div class="stat-card glass-panel">
+        <div class="stat-number" data-target="2800">0+</div>
+        <div class="stat-title">Students Served</div>
+        <div class="stat-desc">In Indore &amp; Kota</div>
+      </div>
+      <div class="stat-card glass-panel">
+        <div class="stat-number">4.8 ⭐</div>
+        <div class="stat-title">Average Rating</div>
+        <div class="stat-desc">Across all partner kitchens</div>
+      </div>
+    </div>
+  </section>
 
-            <div class="auth-card glass-panel">
-                <!-- Tabs Login / Register -->
-                <div class="auth-tabs">
-                    <button class="auth-tab-btn active" id="tabLogin">Log In</button>
-                    <button class="auth-tab-btn" id="tabRegister">Register</button>
-                </div>
+  <!-- ── Features Grid ── -->
+  <section style="padding:1.75rem 1.25rem;">
+    <div class="section-header">
+      <div class="badge-tag" style="margin-bottom:0.5rem;">Why TiffinConnect?</div>
+      <h2>Everything You Need</h2>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="icon">🏠</div>
+        <h4>Home-Style Food</h4>
+        <p>Cooked by local families just like your mother would.</p>
+      </div>
+      <div class="feature-card">
+        <div class="icon">📅</div>
+        <h4>Skip Any Meal</h4>
+        <p>Deductions auto-applied. Skip Sundays and save.</p>
+      </div>
+      <div class="feature-card">
+        <div class="icon">✅</div>
+        <h4>FSSAI Verified</h4>
+        <p>All kitchens hygiene-audited and certified.</p>
+      </div>
+      <div class="feature-card">
+        <div class="icon">💬</div>
+        <h4>WhatsApp Support</h4>
+        <p>Direct chat with your kitchen. Zero friction.</p>
+      </div>
+    </div>
+  </section>
 
-                <!-- Log In Form Container -->
-                <div id="loginFormContainer">
-                    <form id="loginForm" class="auth-form" style="width: 100%;">
-                        <div class="form-group">
-                            <label>Email Address</label>
-                            <input class="form-control" type="email" id="loginEmail" placeholder="e.g. student@gmail.com" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Password</label>
-                            <input class="form-control" type="password" id="loginPassword" placeholder="••••••••" required>
-                        </div>
-                        <p style="font-size:0.72rem;color:var(--text-secondary);margin:0.25rem 0 0.5rem;">
-                            Demo: <strong>student@gmail.com</strong> / password &nbsp;|&nbsp; <strong>provider@gmail.com</strong> / password
-                        </p>
-                        <button type="submit" class="btn-primary" style="justify-content: center; margin-top: 0.5rem; width: 100%;">
-                            Sign In <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                        </button>
-                    </form>
-                </div>
-
-                <!-- Sign Up Form Container -->
-                <div id="registerFormContainer" style="display: none; width: 100%;">
-                    <form id="registerForm" class="auth-form" style="width: 100%;">
-                        <div class="form-group">
-                            <label>Register As:</label>
-                            <div class="role-select-container">
-                                <div class="role-btn active" id="roleStudentBtn" data-role="student">
-                                    <i class="fa-solid fa-user-graduate"></i>
-                                    <span>Student</span>
-                                </div>
-                                <div class="role-btn" id="roleProviderBtn" data-role="provider">
-                                    <i class="fa-solid fa-kitchen-set"></i>
-                                    <span>Tiffin Center</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label>Email Address</label>
-                            <input class="form-control" type="email" id="registerEmail" placeholder="e.g. rahul@gmail.com" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Password</label>
-                            <input class="form-control" type="password" id="registerPassword" placeholder="Min 6 characters" required>
-                        </div>
-                        <button type="submit" class="btn-primary" style="justify-content: center; margin-top: 0.5rem; width: 100%;">
-                            Register <i class="fa-solid fa-user-plus"></i>
-                        </button>
-                    </form>
-                </div>
-            </div>
+  <!-- ── How It Works ── -->
+  <section class="how-it-works" style="background:var(--bg-surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+    <div class="section-header">
+      <div class="badge-tag" style="margin-bottom:0.5rem;">Simple Process</div>
+      <h2>3 Easy Steps</h2>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <div>
+          <i class="fa-solid fa-map-location-dot step-icon" style="font-size:1.4rem;color:var(--primary);margin-bottom:0.4rem;display:block;"></i>
+          <h3>Choose Kitchen</h3>
+          <p>Browse verified kitchens near your hostel area.</p>
         </div>
-    </div>
-
-
-    <!-- ========================================== -->
-    <!-- VIEW 2: PROVIDER KITCHEN ONBOARDING WIZARD -->
-    <!-- ========================================== -->
-    <div id="providerOnboardView" class="app-view">
-        <div class="onboarding-wrapper">
-            <div class="glass-panel" style="position: relative; overflow: hidden;">
-                <span class="badge-tag">Listing Setup</span>
-                <h2 style="font-size: 1.5rem; margin: 0.5rem 0 1rem;">List Your Kitchen</h2>
-                <p style="color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 1.25rem;">
-                    Registered email: <strong id="obEmailDisplay" style="color: var(--primary-color);"></strong>. Create your profile to list your center.
-                </p>
-
-                <form id="onboardForm" class="auth-form">
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="obKitchenName">Kitchen Branding Name</label>
-                            <input class="form-control" type="text" id="obKitchenName" placeholder="e.g. Indore Mahakal Veg Tiffin" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="obLocality">Locality / Landmark</label>
-                            <input class="form-control" type="text" id="obLocality" placeholder="e.g. Rajiv Gandhi Nagar, near Allen" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="obPrice">Monthly Price (₹)</label>
-                            <input class="form-control" type="number" id="obPrice" placeholder="e.g. 2500" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Food Category Served</label>
-                            <select class="form-control" id="obPrefSelect">
-                                <option value="veg">Pure Vegetarian</option>
-                                <option value="nonveg">Non-Veg Options</option>
-                                <option value="both" selected>Both Veg &amp; Non-Veg</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Available Meal Slots</label>
-                            <div style="display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.25rem;">
-                                <label class="filter-option"><input type="checkbox" id="obMealBf" checked> Breakfast</label>
-                                <label class="filter-option"><input type="checkbox" id="obMealLunch" checked> Lunch</label>
-                                <label class="filter-option"><input type="checkbox" id="obMealDinner" checked> Dinner</label>
-                            </div>
-                        </div>
-                        <div class="form-group" style="grid-column: 1/-1;">
-                            <label for="obDesc">Kitchen Story &amp; Hygiene</label>
-                            <textarea class="form-control" id="obDesc" rows="3" placeholder="Tell students about your kitchen..." required></textarea>
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn-primary" style="justify-content: center; padding: 0.75rem; margin-top: 1rem; width: 100%;">
-                        Publish Kitchen <i class="fa-solid fa-circle-check"></i>
-                    </button>
-                </form>
-            </div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <div>
+          <i class="fa-regular fa-calendar-check step-icon" style="font-size:1.4rem;color:var(--accent);margin-bottom:0.4rem;display:block;"></i>
+          <h3>Build Your Plan</h3>
+          <p>Toggle exactly which meals you want each week.</p>
         </div>
-    </div>
-
-
-    <!-- ========================================== -->
-    <!-- VIEW 3: HOME/LANDING PAGE (MOBILE-ONLY) -->
-    <!-- ========================================== -->
-    <div id="homeView" class="app-view">
-        <section class="hero-section">
-            <div class="hero-headline-block">
-                <h1 class="hero-title">Ghar Ka <span>Tiffin</span>,<br>Hostel Tak.</h1>
-                
-                <!-- Floating live specials widget -->
-                <div class="live-specials-banner">
-                    <span class="specials-pulse"></span>
-                    <p id="dynamicSpecialsText" data-i18n="specialsLoading">Loading daily menu specials...</p>
-                </div>
-            </div>
-
-            <p class="hero-subtitle" data-i18n="heroSubtitle">Connecting Indore & Kota coaching students with verified local tiffin centers. Custom plan menus, skip Sunday meals, and save money.</p>
-            
-            <!-- Floating Glassmorphic Search Bar -->
-            <div class="search-container">
-                <div class="search-field">
-                    <span class="search-label" data-i18n="searchCityLabel">Coaching City</span>
-                    <select id="searchCity">
-                        <option value="" data-i18n="allCities">All Cities</option>
-                        <option value="Indore" selected>Indore</option>
-                        <option value="Kota">Kota</option>
-                    </select>
-                </div>
-                <div class="search-field">
-                    <span class="search-label" data-i18n="hostelAreaLabel">Your Hostel Area</span>
-                    <input type="text" id="searchQuery" placeholder="e.g. Vijay Nagar, Rajiv Gandhi Nagar..." data-i18n-placeholder="searchQueryPlaceholder">
-                </div>
-                <button class="search-btn" id="heroSearchBtn">
-                    <span data-i18n="findFoodBtn">Find Food & Search</span> <i class="fa-solid fa-magnifying-glass" style="margin-left: 0.35rem;"></i>
-                </button>
-            </div>
-
-            <!-- Dual Pathway Cards -->
-            <div style="display: flex; flex-direction: column; gap: 0.75rem; width: 100%;">
-                <div class="landing-pathway-card glass-panel">
-                    <h3><i class="fa-solid fa-user-graduate" style="color: var(--secondary-color);"></i> <span data-i18n="forStudents">For Students</span></h3>
-                    <p data-i18n="forStudentsDesc">Find home-style kitchens around your hostel block, customize your calendar, and coordinate deliveries.</p>
-                    <button class="btn-primary student-only" style="padding: 0.5rem; font-size: 0.8rem; margin-top: 0.5rem;" onclick="routeTo('explore')"><span data-i18n="searchKitchens">Search Kitchens</span> <i class="fa-solid fa-chevron-right"></i></button>
-                    <button class="btn-primary logged-out-only" style="padding: 0.5rem; font-size: 0.8rem; margin-top: 0.5rem;" onclick="routeTo('auth')"><span data-i18n="searchKitchens">Search Kitchens</span> <i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-
-                <div class="landing-pathway-card glass-panel">
-                    <h3><i class="fa-solid fa-kitchen-set" style="color: var(--primary-color);"></i> <span data-i18n="forProviders">For Tiffin Centers</span></h3>
-                    <p data-i18n="forProvidersDesc">Join our aggregator network, digitize customer subscriptions, and manage daily menus easily.</p>
-                    <button class="btn-secondary" style="padding: 0.5rem; font-size: 0.8rem; margin-top: 0.5rem;" onclick="routeTo('provider')"><span data-i18n="registerKitchen">Register Kitchen</span> <i class="fa-solid fa-circle-plus"></i></button>
-                </div>
-            </div>
-        </section>
-
-        <!-- Stats Section -->
-        <section class="stats-section">
-            <div class="stats-grid">
-                <div class="stat-card glass-panel">
-                    <div class="stat-number">120+</div>
-                    <div class="stat-title" data-i18n="statKitchensTitle">Verified Kitchens</div>
-                    <div class="stat-desc" data-i18n="statKitchensDesc">FSSAI certified and hygiene audited partners</div>
-                </div>
-                <div class="stat-card glass-panel">
-                    <div class="stat-number">₹800/mo</div>
-                    <div class="stat-title" data-i18n="statSavingsTitle">Average Savings</div>
-                    <div class="stat-desc" data-i18n="statSavingsDesc">Deducted automatically for skipped meals</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- How It Works Section -->
-        <section class="how-it-works">
-            <div class="section-header">
-                <h2 data-i18n="threeEasySteps">Three Easy Steps</h2>
-            </div>
-            <div class="steps-grid">
-                <div class="step-card">
-                    <div class="step-num">1</div>
-                    <i class="fa-solid fa-map-location-dot step-icon"></i>
-                    <h3 data-i18n="step1Title">Choose Center</h3>
-                    <p data-i18n="step1Desc">Select from listed kitchens delivering near your hostel.</p>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">2</div>
-                    <i class="fa-regular fa-calendar-check step-icon"></i>
-                    <h3 data-i18n="step2Title">Custom Menu</h3>
-                    <p data-i18n="step2Desc">Toggle slots you want. Skip Sundays to save money.</p>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">3</div>
-                    <i class="fa-brands fa-whatsapp step-icon" style="color: #25D366;"></i>
-                    <h3 data-i18n="step3Title">Chat & Eat</h3>
-                    <p data-i18n="step3Desc">Get fresh deliveries and coordinate over WhatsApp.</p>
-                </div>
-            </div>
-        </section>
-    </div>
-
-
-    <!-- ========================================== -->
-    <!-- VIEW 4: EXPLORE/SEARCH PAGE -->
-    <!-- ========================================== -->
-    <div id="exploreView" class="app-view">
-        <div class="explore-container">
-            <!-- Filter Pane -->
-            <aside class="filter-sidebar glass-panel">
-                <h3 style="margin-bottom: 0.75rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.95rem;">
-                    Filters 
-                    <span style="font-size: 0.75rem; font-weight: normal; color: var(--primary-color); cursor: pointer;" id="clearFiltersBtn">Reset</span>
-                </h3>
-
-                <div class="filter-group">
-                    <div class="filter-group-title">Coaching City</div>
-                    <select class="form-control" id="searchCityFilters">
-                        <option value="">All Cities</option>
-                        <option value="Indore">Indore</option>
-                        <option value="Kota">Kota</option>
-                    </select>
-                </div>
-
-                <div class="filter-group">
-                    <div class="filter-group-title">Keywords</div>
-                    <input type="text" class="form-control" id="searchQueryMess" placeholder="e.g. Diet, Allen, Landmark">
-                </div>
-
-                <div class="filter-group">
-                    <div class="filter-group-title">Budget Limit</div>
-                    <input type="range" id="prefPriceRange" min="1500" max="4000" step="100" value="4000">
-                    <div class="range-values">
-                        <span>₹1500</span>
-                        <strong style="color: var(--primary-color);">₹<span id="priceRangeValue">4000</span></strong>
-                    </div>
-                </div>
-
-                <div class="filter-group">
-                    <div class="filter-group-title">Diet Preference</div>
-                    <label class="filter-option"><input type="radio" name="prefGroup" id="prefAll" checked> All</label>
-                    <label class="filter-option"><input type="radio" name="prefGroup" id="prefVeg"> Veg Only</label>
-                    <label class="filter-option"><input type="radio" name="prefGroup" id="prefNonVeg"> Non-Veg Only</label>
-                    <label class="filter-option"><input type="radio" name="prefGroup" id="prefBoth"> Both</label>
-                </div>
-
-                <div class="filter-group">
-                    <div class="filter-group-title">Included Meals</div>
-                    <label class="filter-option"><input type="checkbox" id="mealBf"> Breakfast</label>
-                    <label class="filter-option"><input type="checkbox" id="mealLunch"> Lunch</label>
-                    <label class="filter-option"><input type="checkbox" id="mealDinner"> Dinner</label>
-                </div>
-            </aside>
-
-            <!-- Results Explorer -->
-            <main class="explore-main">
-                <div class="results-meta">
-                    <div class="results-count" id="resultsCountDisplay">Found 0 kitchens</div>
-                </div>
-                <!-- Cards Grid -->
-                <div class="tiffin-grid" id="exploreGrid">
-                    <!-- Dynamic rendering -->
-                </div>
-            </main>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <div>
+          <i class="fa-brands fa-whatsapp step-icon" style="font-size:1.4rem;color:#25D366;margin-bottom:0.4rem;display:block;"></i>
+          <h3>Chat &amp; Eat</h3>
+          <p>Confirm via WhatsApp. Fresh delivery every day.</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Testimonials ── -->
+  <section class="testimonials-section">
+    <div class="section-header">
+      <div class="badge-tag" style="margin-bottom:0.5rem;">Student Reviews</div>
+      <h2>What Students Say</h2>
+    </div>
+    <div class="testimonials-scroll">
+      <div class="testimonial-card">
+        <div class="testimonial-stars">★★★★★</div>
+        <p class="testimonial-text">"Finally ghar jaisa khana in Kota! Skip Sundays literally saved me ₹600 last month. Amazing service."</p>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">RK</div>
+          <div>
+            <div class="testimonial-name">Rahul Kumar</div>
+            <div class="testimonial-sub">JEE Aspirant, Kota</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <div class="testimonial-stars">★★★★★</div>
+        <p class="testimonial-text">"The meal customizer is a game changer. I only pay for what I actually eat. Highly recommended!"</p>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">PS</div>
+          <div>
+            <div class="testimonial-name">Priya Sharma</div>
+            <div class="testimonial-sub">NEET Student, Indore</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <div class="testimonial-stars">★★★★☆</div>
+        <p class="testimonial-text">"Mom's Magic Kitchen is just like my home. Hot food, on time, hygienic. Can't ask for more."</p>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">AJ</div>
+          <div>
+            <div class="testimonial-name">Ayush Jain</div>
+            <div class="testimonial-sub">B.Tech, IET Indore</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <div class="testimonial-stars">★★★★★</div>
+        <p class="testimonial-text">"WhatsApp integration is super smooth. I just text my kitchen and they handle everything. Love it!"</p>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">SM</div>
+          <div>
+            <div class="testimonial-name">Sneha Mehra</div>
+            <div class="testimonial-sub">CA Student, Indore</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CTA Section ── -->
+  <div class="cta-section" style="margin:1.25rem;">
+    <div class="badge-tag" style="margin-bottom:0.75rem;">Limited Spots Available</div>
+    <h3>Ready for Ghar Ka Khana?</h3>
+    <p>Join 2,800+ students already eating better and saving more every month.</p>
+    <button class="btn-primary logged-out-only" style="padding:0.85rem 2rem;font-size:0.9rem;" onclick="routeTo('auth')">
+      Get Started Free <i class="fa-solid fa-arrow-right"></i>
+    </button>
+    <button class="btn-primary student-only" style="padding:0.85rem 2rem;font-size:0.9rem;" onclick="routeTo('explore')">
+      Find My Kitchen <i class="fa-solid fa-magnifying-glass"></i>
+    </button>
+  </div>
+
+  <div style="height:1.5rem;"></div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- VIEW 4: EXPLORE / SEARCH                           -->
+<!-- ════════════════════════════════════════════════════ -->
+<div id="exploreView" class="app-view">
+  <div class="explore-container">
+
+    <!-- Toolbar -->
+    <div class="explore-toolbar">
+      <input type="text" class="explore-search-input" id="searchQueryMess" placeholder="🔍 Search kitchens, area, cuisine...">
+      <button class="filter-toggle-btn" id="filterToggleBtn">
+        <i class="fa-solid fa-sliders"></i> Filters
+      </button>
     </div>
 
+    <div class="explore-body">
+      <!-- Filter Sidebar -->
+      <aside class="filter-sidebar" id="filterSidebarPanel">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+          <span style="font-size:0.82rem;font-weight:700;">Filters</span>
+          <span style="font-size:0.72rem;color:var(--primary);cursor:pointer;font-weight:600;" id="clearFiltersBtn">Reset All</span>
+        </div>
 
-    <!-- ========================================== -->
-    <!-- VIEW 5: DETAIL PAGE & SUBSCRIPTION BUILDER -->
-    <!-- ========================================== -->
-    <div id="detailView" class="app-view">
-        <div class="detail-container">
-            <button class="btn-secondary" style="align-self: flex-start; padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="routeTo('explore')">
-                <i class="fa-solid fa-arrow-left"></i> Back to Explore
+        <div class="filter-group">
+          <div class="filter-group-title">City</div>
+          <select class="form-control" id="searchCityFilters" style="font-size:0.82rem;padding:0.5rem 0.7rem;">
+            <option value="">All Cities</option>
+            <option value="Indore">Indore</option>
+            <option value="Kota">Kota</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-group-title">Budget (₹/month)</div>
+          <input type="range" id="prefPriceRange" min="1500" max="4000" step="100" value="4000">
+          <div class="range-values">
+            <span>₹1500</span>
+            <strong style="color:var(--primary);">₹<span id="priceRangeValue">4000</span></strong>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-group-title">Food Type</div>
+          <label class="filter-option"><input type="radio" name="prefGroup" id="prefAll" checked> All Types</label>
+          <label class="filter-option"><input type="radio" name="prefGroup" id="prefVeg"> 🟢 Veg Only</label>
+          <label class="filter-option"><input type="radio" name="prefGroup" id="prefNonVeg"> 🔴 Non-Veg</label>
+          <label class="filter-option"><input type="radio" name="prefGroup" id="prefBoth"> 🟡 Both</label>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-group-title">Meal Slots</div>
+          <label class="filter-option"><input type="checkbox" id="mealBf"> Breakfast</label>
+          <label class="filter-option"><input type="checkbox" id="mealLunch"> Lunch</label>
+          <label class="filter-option"><input type="checkbox" id="mealDinner"> Dinner</label>
+        </div>
+      </aside>
+
+      <!-- Results -->
+      <main class="explore-main">
+        <div class="results-meta">
+          <div id="resultsCountDisplay" class="results-count">Loading kitchens...</div>
+        </div>
+        <div class="tiffin-grid" id="exploreGrid">
+          <!-- Skeleton Loaders -->
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-img"></div>
+            <div class="skeleton-body"><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-40"></div></div>
+          </div>
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-img"></div>
+            <div class="skeleton-body"><div class="skeleton skeleton-line w-80"></div><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line w-40"></div></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- VIEW 5: KITCHEN DETAIL & SUBSCRIPTION BUILDER      -->
+<!-- ════════════════════════════════════════════════════ -->
+<div id="detailView" class="app-view">
+  <div class="detail-container">
+
+    <!-- Hero Image -->
+    <div class="detail-hero">
+      <img id="galleryMain" src="assets/deluxe_thali.jpg" alt="Kitchen">
+      <div class="detail-hero-overlay"></div>
+      <button class="detail-hero-back" onclick="routeTo('explore')">
+        <i class="fa-solid fa-arrow-left"></i>
+      </button>
+    </div>
+
+    <!-- Header -->
+    <div class="detail-header">
+      <div class="detail-rating-row">
+        <span id="detailRating" style="color:var(--accent);font-weight:700;font-size:0.9rem;">★ 4.5</span>
+        <span class="badge-tag" style="font-size:0.65rem;" id="detailPrefBadge">Veg</span>
+      </div>
+      <div class="detail-title-block">
+        <h2 id="detailName">Kitchen Name</h2>
+        <div id="detailLocality" style="font-size:0.82rem;color:var(--text-secondary);display:flex;align-items:center;gap:0.35rem;margin-top:0.25rem;">
+          <i class="fa-solid fa-location-dot" style="color:var(--primary);"></i> Area, City
+        </div>
+      </div>
+      <div class="detail-actions">
+        <button class="btn-primary" id="contactWhatsappBtn" style="background:#25D366;box-shadow:0 4px 16px rgba(37,211,102,0.3);flex:1;justify-content:center;">
+          <i class="fa-brands fa-whatsapp"></i> Chat on WhatsApp
+        </button>
+      </div>
+    </div>
+
+    <!-- Gallery Strip -->
+    <div style="padding:0 1.25rem;">
+      <div class="gallery-grid">
+        <img id="gallerySub1" class="gallery-sub" src="assets/healthy_meal.jpg" alt="meal" style="height:80px;">
+        <img id="gallerySub2" class="gallery-sub" src="assets/homestyle_tiffin.jpg" alt="tiffin" style="height:80px;">
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <div class="detail-left-pane">
+
+        <!-- Kitchen Story -->
+        <div class="glass-panel detail-section">
+          <h3><i class="fa-solid fa-store"></i> Kitchen Story</h3>
+          <p id="detailDesc" style="font-size:0.83rem;line-height:1.65;">Loading...</p>
+        </div>
+
+        <!-- Weekly Menu Customizer -->
+        <div class="glass-panel detail-section">
+          <h3><i class="fa-solid fa-utensils"></i> Weekly Meal Customizer</h3>
+          <p style="font-size:0.75rem;margin-bottom:1rem;">Toggle meals below — deselected meals are deducted from your bill automatically.</p>
+          <div id="weeklyMenuCustomizerContainer"></div>
+        </div>
+
+      </div>
+
+      <!-- Subscription Summary -->
+      <div class="sub-panel glass-panel">
+        <h3><i class="fa-solid fa-receipt"></i> Subscription Summary</h3>
+        <p style="font-size:0.75rem;margin-bottom:1rem;">Deselect any meals you don't need. Price updates live.</p>
+
+        <div class="sub-price-summary">
+          <div class="summary-row">
+            <span>Base Price</span>
+            <strong>₹<span id="summaryBasePrice">0</span>/mo</strong>
+          </div>
+          <div class="summary-row">
+            <span>Skipped Meals</span>
+            <strong id="summarySkippedSlotsCount" style="color:var(--danger);">0</strong>
+          </div>
+          <div class="summary-row">
+            <span>Your Savings</span>
+            <strong style="color:var(--secondary);">−₹<span id="summaryDeductionsPrice">0</span></strong>
+          </div>
+          <div class="summary-row total">
+            <span>You Pay</span>
+            <span class="total-price"><span id="summaryTotalPrice">0</span></span>
+          </div>
+        </div>
+
+        <button class="btn-primary w-full flex-center" id="confirmSubscriptionBtn" style="padding:0.85rem;">
+          Confirm &amp; Subscribe <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- VIEW 6: STUDENT SUBSCRIPTIONS                      -->
+<!-- ════════════════════════════════════════════════════ -->
+<div id="subscriptionsView" class="app-view">
+  <div class="student-subs-container">
+    <div style="margin-bottom:1.5rem;">
+      <div class="badge-tag" style="margin-bottom:0.5rem;">Student Dashboard</div>
+      <h2 style="font-size:1.4rem;">My Subscriptions</h2>
+      <p style="font-size:0.82rem;margin-top:0.25rem;">Manage all your active meal plans below.</p>
+    </div>
+    <div id="subsList"></div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- VIEW 7: PROVIDER DASHBOARD                         -->
+<!-- ════════════════════════════════════════════════════ -->
+<div id="providerView" class="app-view">
+  <div class="provider-layout">
+
+    <!-- Sidebar / Tab Nav -->
+    <div class="provider-sidebar">
+      <div class="provider-nav-item active" data-section="overview">
+        <i class="fa-solid fa-chart-pie"></i> Overview
+      </div>
+      <div class="provider-nav-item" data-section="menu">
+        <i class="fa-solid fa-utensils"></i> Menu Planner
+      </div>
+      <div class="provider-nav-item" data-section="students">
+        <i class="fa-solid fa-users"></i> Students
+      </div>
+    </div>
+
+    <div class="provider-main">
+
+      <!-- Kitchen Info Header -->
+      <div class="glass-panel" style="padding:1rem;display:flex;align-items:center;gap:0.85rem;">
+        <div style="width:44px;height:44px;min-width:44px;border-radius:12px;background:var(--primary-gradient);display:flex;align-items:center;justify-content:center;font-size:1.3rem;">🍳</div>
+        <div style="flex:1;min-width:0;">
+          <h2 id="providerKitchenName" style="font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Kitchen Portal</h2>
+          <p id="providerKitchenAddress" style="font-size:0.73rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><i class="fa-solid fa-location-dot"></i> Loading...</p>
+        </div>
+        <div class="badge-tag">Live</div>
+      </div>
+
+      <!-- OVERVIEW TAB -->
+      <div id="provider-overview" class="provider-dashboard-section active">
+
+        <!-- Stats Row -->
+        <div class="dashboard-stats-grid">
+          <div class="stat-pill">
+            <div class="stat-pill-label">Subscribers</div>
+            <div class="stat-pill-value highlight" id="statMonthlySubscribers">0</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-pill-label">Revenue</div>
+            <div class="stat-pill-value highlight" id="statMonthlyRevenue">₹0</div>
+          </div>
+          <div class="stat-pill">
+            <div class="stat-pill-label">Deliveries</div>
+            <div class="stat-pill-value" id="statDailyMealsCount">0</div>
+          </div>
+        </div>
+
+        <!-- Revenue Chart -->
+        <div class="chart-container">
+          <h4><i class="fa-solid fa-chart-bar"></i> Revenue Overview (Last 6 Months)</h4>
+          <div class="chart-canvas-wrap">
+            <canvas id="revenueChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <button class="btn-primary flex-center" style="padding:0.7rem;font-size:0.78rem;" onclick="switchProviderTab('menu')">
+            <i class="fa-solid fa-plus"></i> Add Meal
+          </button>
+          <button class="btn-secondary flex-center" style="padding:0.7rem;font-size:0.78rem;" onclick="switchProviderTab('students')">
+            <i class="fa-solid fa-users"></i> View Students
+          </button>
+        </div>
+      </div>
+
+      <!-- MENU PLANNER TAB -->
+      <div id="provider-menu" class="provider-dashboard-section">
+
+        <!-- Add Meal Form -->
+        <div class="glass-panel" style="padding:1rem;">
+          <h4 style="font-size:0.9rem;margin-bottom:0.85rem;display:flex;align-items:center;gap:0.4rem;">
+            <i class="fa-solid fa-plus-circle" style="color:var(--primary);"></i> Add New Meal
+          </h4>
+          <form id="providerAddMealForm">
+            <div class="form-grid" style="gap:0.6rem;">
+              <div class="form-group">
+                <label>Day</label>
+                <select class="form-control" id="menuDaySelect" style="font-size:0.82rem;padding:0.5rem 0.7rem;">
+                  <option value="Monday">Monday</option>
+                  <option value="Tuesday">Tuesday</option>
+                  <option value="Wednesday">Wednesday</option>
+                  <option value="Thursday">Thursday</option>
+                  <option value="Friday">Friday</option>
+                  <option value="Saturday">Saturday</option>
+                  <option value="Sunday">Sunday</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Slot</label>
+                <select class="form-control" id="menuSlotSelect" style="font-size:0.82rem;padding:0.5rem 0.7rem;">
+                  <option value="breakfast">Breakfast</option>
+                  <option value="lunch">Lunch</option>
+                  <option value="dinner">Dinner</option>
+                </select>
+              </div>
+              <div class="form-group full-width">
+                <label>Meal Name</label>
+                <input class="form-control" type="text" id="menuItemTitle" placeholder="e.g. Dal Fry + Roti + Rice" required>
+              </div>
+              <div class="form-group">
+                <label>Calories (kcal)</label>
+                <input class="form-control" type="number" id="menuItemCalories" value="450">
+              </div>
+              <div class="form-group">
+                <label>Sides / Description</label>
+                <input class="form-control" type="text" id="menuItemDesc" placeholder="e.g. With salad & raita">
+              </div>
+            </div>
+            <button type="submit" class="btn-primary w-full flex-center" style="margin-top:0.75rem;padding:0.7rem;font-size:0.83rem;">
+              <i class="fa-solid fa-floppy-disk"></i> Save Meal
             </button>
-
-            <div class="detail-header">
-                <div class="detail-title-block">
-                    <span id="detailRating" style="font-size:0.85rem;color:#f59e0b;font-weight:700;">★ 4.5</span>
-                    <h2 id="detailName" style="font-size: 1.5rem; margin-top: 0.25rem;">Kitchen Name</h2>
-                    <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;">
-                        <span id="detailLocality" style="color: var(--text-secondary);"><i class="fa-solid fa-location-dot"></i> Area</span>
-                    </div>
-                </div>
-                <div class="detail-actions">
-                    <button class="btn-primary" id="contactWhatsappBtn" style="background: #25D366;"><i class="fa-brands fa-whatsapp"></i> Chat</button>
-                </div>
-            </div>
-
-            <div class="detail-grid">
-                <div class="detail-left-pane">
-                    <!-- Gallery -->
-                    <div class="gallery-grid">
-                        <img id="galleryMain" class="gallery-main" src="assets/deluxe_thali.jpg" alt="Main layout">
-                        <div class="gallery-side">
-                            <img id="gallerySub1" class="gallery-sub" src="assets/healthy_meal.jpg" alt="Sub 1">
-                            <img id="gallerySub2" class="gallery-sub" src="assets/homestyle_tiffin.jpg" alt="Sub 2">
-                        </div>
-                    </div>
-
-                    <!-- Story -->
-                    <div class="glass-panel" style="padding: 1rem;">
-                        <h3 style="margin-bottom: 0.5rem; font-size: 1rem;"><i class="fa-solid fa-store" style="color: var(--primary-color);"></i> Kitchen Story</h3>
-                        <p id="detailDesc" style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.6;">Description...</p>
-                    </div>
-
-                    <!-- Weekly Menu Customizer -->
-                    <div class="glass-panel" style="padding: 1rem;">
-                        <h3 style="margin-bottom: 0.75rem; font-size: 1rem;"><i class="fa-solid fa-utensils" style="color: var(--primary-color);"></i> Weekly Menu Customizer</h3>
-                        <div id="weeklyMenuCustomizerContainer"></div>
-                    </div>
-                </div>
-
-                <!-- Subscription Summary Panel -->
-                <div class="sub-panel glass-panel" style="padding: 1rem;">
-                    <h3 style="color: var(--primary-color); font-size: 1rem; display: flex; align-items: center; gap: 0.35rem;">
-                        <i class="fa-solid fa-sliders"></i> Subscription Summary
-                    </h3>
-                    <p style="font-size: 0.75rem; color: var(--text-secondary);">Toggle meals above. Deselected meals reduce your monthly cost.</p>
-
-                    <div class="sub-price-summary">
-                        <div class="summary-row">
-                            <span>Base Price:</span>
-                            <strong>₹<span id="summaryBasePrice">0</span>/mo</strong>
-                        </div>
-                        <div class="summary-row">
-                            <span>Skipped Slots:</span>
-                            <strong id="summarySkippedSlotsCount">0</strong>
-                        </div>
-                        <div class="summary-row">
-                            <span>Deduction:</span>
-                            <strong style="color:#22c55e;">−₹<span id="summaryDeductionsPrice">0</span></strong>
-                        </div>
-                        <div class="summary-row total">
-                            <span>Monthly Price:</span>
-                            <span class="total-price">₹<span id="summaryTotalPrice">0</span></span>
-                        </div>
-                    </div>
-
-                    <button class="btn-primary" id="confirmSubscriptionBtn" style="width: 100%; margin-top: 0.75rem; padding: 0.75rem;">
-                        Confirm Plan &amp; Subscribe <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </div>
-            </div>
-    </div>
-
-
-    <!-- ========================================== -->
-    <!-- VIEW 6: STUDENT SUBSCRIPTIONS VIEW -->
-    <!-- ========================================== -->
-    <div id="subscriptionsView" class="app-view">
-        <div class="student-subs-container">
-            <div class="section-header" style="text-align: left; margin-bottom: 1.25rem;">
-                <span class="badge-tag">Student Area</span>
-                <h2 style="font-size: 1.5rem;">My Subscriptions</h2>
-            </div>
-            <!-- Subscriptions List -->
-            <div id="subsList"></div>
+          </form>
         </div>
-    </div>
 
-
-    <!-- ========================================== -->
-    <!-- VIEW 7: PROVIDER DASHBOARD PORTAL -->
-    <!-- ========================================== -->
-    <div id="providerView" class="app-view">
-        <div class="provider-layout">
-            <aside class="provider-sidebar">
-                <div class="provider-nav-item active" data-section="overview">Overview</div>
-                <div class="provider-nav-item" data-section="menu">Menu Planner</div>
-            </aside>
-
-            <main class="provider-main">
-                <div class="glass-panel" style="padding: 1rem;">
-                    <h2 id="providerKitchenName" style="font-size: 1.25rem;">Kitchen Portal</h2>
-                    <p id="providerKitchenAddress" style="color: var(--text-secondary); font-size: 0.75rem;"><i class="fa-solid fa-location-dot"></i> Address...</p>
-                </div>
-
-                <!-- OVERVIEW TAB -->
-                <div id="provider-overview" class="provider-dashboard-section active">
-                    <div class="dashboard-stats-grid" style="margin-bottom: 1rem;">
-                        <div class="glass-panel" style="padding: 0.75rem;">
-                            <div style="font-size: 0.65rem; color: var(--text-secondary);">Subscribers</div>
-                            <h2 id="statMonthlySubscribers">0</h2>
-                        </div>
-                        <div class="glass-panel" style="padding: 0.75rem;">
-                            <div style="font-size: 0.65rem; color: var(--text-secondary);">Revenue</div>
-                            <h2 id="statMonthlyRevenue" style="color: var(--primary-color);">₹0</h2>
-                        </div>
-                        <div class="glass-panel" style="padding: 0.75rem;">
-                            <div style="font-size: 0.65rem; color: var(--text-secondary);">Daily Deliveries</div>
-                            <h2 id="statDailyMealsCount">0</h2>
-                        </div>
-                    </div>
-
-                    <div class="glass-panel" style="padding: 1rem;">
-                        <h3 style="font-size: 1rem; margin-bottom: 0.75rem;"><i class="fa-solid fa-users"></i> Active Subscribers</h3>
-                        <div class="subscriber-list" id="providerSubscribersList"></div>
-                    </div>
-                </div>
-
-                <!-- MENU MANAGER TAB -->
-                <div id="provider-menu" class="provider-dashboard-section">
-                    <div class="glass-panel" style="padding: 1rem; margin-bottom: 1rem;">
-                        <h3 style="font-size: 1rem; margin-bottom: 0.75rem;"><i class="fa-solid fa-plus-circle"></i> Add Meal</h3>
-                        <form id="providerAddMealForm">
-                            <div class="form-grid">
-                                <div class="form-group">
-                                    <label for="menuDaySelect">Day</label>
-                                    <select class="form-control" id="menuDaySelect">
-                                        <option value="Monday">Monday</option>
-                                        <option value="Tuesday">Tuesday</option>
-                                        <option value="Wednesday">Wednesday</option>
-                                        <option value="Thursday">Thursday</option>
-                                        <option value="Friday">Friday</option>
-                                        <option value="Saturday">Saturday</option>
-                                        <option value="Sunday">Sunday</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label for="menuSlotSelect">Meal Slot</label>
-                                    <select class="form-control" id="menuSlotSelect">
-                                        <option value="breakfast">Breakfast</option>
-                                        <option value="lunch">Lunch</option>
-                                        <option value="dinner">Dinner</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label for="menuItemTitle">Meal Name</label>
-                                    <input class="form-control" type="text" id="menuItemTitle" placeholder="e.g. Aloo Gobhi &amp; Roti" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="menuItemCalories">Calories</label>
-                                    <input class="form-control" type="number" id="menuItemCalories" value="450">
-                                </div>
-                                <div class="form-group full-width">
-                                    <label for="menuItemDesc">Sides / Details</label>
-                                    <textarea class="form-control" id="menuItemDesc" rows="2" placeholder="e.g. Served with salad and raita"></textarea>
-                                </div>
-                            </div>
-                            <button type="submit" class="btn-primary" style="width: 100%; margin-top: 0.75rem;">Save Meal</button>
-                        </form>
-                    </div>
-
-                    <div class="glass-panel" style="padding: 1rem;">
-                        <h3 style="font-size: 1rem; margin-bottom: 0.75rem;"><i class="fa-solid fa-table-list"></i> Weekly Menu</h3>
-                        <div class="menu-table-container">
-                            <table class="menu-table">
-                                <thead>
-                                    <tr>
-                                        <th>Day</th>
-                                        <th>Slot</th>
-                                        <th>Meal</th>
-                                        <th>Desc</th>
-                                        <th>Kcal</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="providerMenuTableBody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                </div>
-            </main>
+        <!-- Menu Table -->
+        <div class="glass-panel" style="padding:1rem;">
+          <h4 style="font-size:0.9rem;margin-bottom:0.85rem;display:flex;align-items:center;gap:0.4rem;">
+            <i class="fa-solid fa-table-list" style="color:var(--primary);"></i> Weekly Menu
+          </h4>
+          <div class="menu-table-container">
+            <table class="menu-table">
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  <th>Slot</th>
+                  <th>Meal</th>
+                  <th>Kcal</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="providerMenuTableBody"></tbody>
+            </table>
+          </div>
         </div>
+      </div>
+
+      <!-- STUDENTS TAB -->
+      <div id="provider-students" class="provider-dashboard-section">
+        <div class="glass-panel" style="padding:1rem;">
+          <h4 style="font-size:0.9rem;margin-bottom:0.85rem;display:flex;align-items:center;gap:0.4rem;">
+            <i class="fa-solid fa-users" style="color:var(--primary);"></i> Active Subscribers
+          </h4>
+          <div id="providerSubscribersList" class="subscriber-list"></div>
+        </div>
+      </div>
+
     </div>
+  </div>
+</div>
 
 
-    <!-- Core App JS engine -->
-    <script src="app.js?v=4"></script>
-    <script>
-        // Provider sidebar tab navigation
-        document.querySelectorAll('.provider-nav-item').forEach(function(item) {
-            item.addEventListener('click', function() {
-                document.querySelectorAll('.provider-nav-item').forEach(function(i) { i.classList.remove('active'); });
-                item.classList.add('active');
-                var section = item.getAttribute('data-section');
-                document.querySelectorAll('.provider-dashboard-section').forEach(function(s) { s.classList.remove('active'); });
-                var target = document.getElementById('provider-' + section);
-                if (target) target.classList.add('active');
-            });
-        });
+<!-- ════════════════════════════════════════ -->
+<!-- SCRIPTS                                 -->
+<!-- ════════════════════════════════════════ -->
+<script src="app.js?v=5"></script>
+<script>
+  // Provider tab navigation
+  function switchProviderTab(section) {
+    document.querySelectorAll('.provider-nav-item').forEach(function(el) { el.classList.remove('active'); });
+    document.querySelectorAll('.provider-dashboard-section').forEach(function(el) { el.classList.remove('active'); });
+    var navEl = document.querySelector('.provider-nav-item[data-section="' + section + '"]');
+    var sectionEl = document.getElementById('provider-' + section);
+    if (navEl) navEl.classList.add('active');
+    if (sectionEl) sectionEl.classList.add('active');
+  }
 
-        // Rotating Specials widget
-        var specialsList = [
-            "Today's Special in Indore: Hot Dal Fry! 🍲",
-            "Today's Diet Tip: High Fiber Oats Paratha 🌾",
-            "Today's Special in Kota: Traditional Gatta Curry! 🍲",
-            "Aspirant Special: Skip Sunday Meals and Save! 💸",
-            "Today's Healthy Option: Protein Paneer bowl 🥗"
-        ];
-        var specialIdx = 0;
-        setInterval(function() {
-            specialIdx = (specialIdx + 1) % specialsList.length;
-            var bannerText = document.getElementById("dynamicSpecialsText");
-            if (bannerText) bannerText.innerHTML = specialsList[specialIdx];
-        }, 5000);
-    </script>
+  document.querySelectorAll('.provider-nav-item').forEach(function(item) {
+    item.addEventListener('click', function() {
+      switchProviderTab(item.getAttribute('data-section'));
+    });
+  });
+
+  // Filter sidebar toggle
+  var filterOpen = false;
+  document.getElementById('filterToggleBtn')?.addEventListener('click', function() {
+    filterOpen = !filterOpen;
+    var panel = document.getElementById('filterSidebarPanel');
+    if (panel) panel.classList.toggle('open', filterOpen);
+    this.classList.toggle('has-filters', filterOpen);
+  });
+
+  // Rotating specials
+  var specials = [
+    "🔥 Today's Special in Indore: Dal Makhani + Chapati",
+    "💚 Diet Pick: Sprouts Salad Bowl + Jeera Rice",
+    "🌶️ Kota Special: Gatta Curry + Baati",
+    "💸 Skip Sunday meals & save ₹600/month!",
+    "⭐ Mom's Magic Kitchen rated 4.9 this week!"
+  ];
+  var sIdx = 0;
+  setInterval(function() {
+    sIdx = (sIdx + 1) % specials.length;
+    var el = document.getElementById('dynamicSpecialsText');
+    if (el) {
+      el.style.opacity = '0';
+      setTimeout(function() {
+        el.textContent = specials[sIdx];
+        el.style.opacity = '1';
+        el.style.transition = 'opacity 0.4s ease';
+      }, 200);
+    }
+  }, 4000);
+
+  // Revenue Chart with Chart.js
+  window.initRevenueChart = function(data) {
+    var ctx = document.getElementById('revenueChart');
+    if (!ctx || !window.Chart) return;
+    if (window._revenueChart) window._revenueChart.destroy();
+    window._revenueChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
+        datasets: [{
+          label: 'Revenue (₹)',
+          data: data || [4200, 5100, 4800, 6300, 5900, 7200],
+          backgroundColor: 'rgba(255,107,53,0.25)',
+          borderColor: '#FF6B35',
+          borderWidth: 2,
+          borderRadius: 6,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#9090B8', font: { size: 10 } } },
+          y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#9090B8', font: { size: 10 }, callback: function(v) { return '₹' + v; } } }
+        }
+      }
+    });
+  };
+
+  // Animate stat counters on scroll
+  function animateCounters() {
+    document.querySelectorAll('.stat-number[data-target]').forEach(function(el) {
+      var target = parseInt(el.getAttribute('data-target'));
+      var start = 0;
+      var duration = 1500;
+      var step = Math.ceil(target / (duration / 16));
+      var timer = setInterval(function() {
+        start = Math.min(start + step, target);
+        el.textContent = start.toLocaleString() + '+';
+        if (start >= target) clearInterval(timer);
+      }, 16);
+      el.removeAttribute('data-target');
+    });
+  }
+
+  // Observe stats section
+  var statsObs = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) { animateCounters(); statsObs.disconnect(); }
+    });
+  }, { threshold: 0.3 });
+  var statsEl = document.querySelector('.stats-section');
+  if (statsEl) statsObs.observe(statsEl);
+</script>
+
 </body>
 </html>

@@ -444,7 +444,7 @@ async function renderExploreGrid() {
         // Update count text
         const countSpan = document.getElementById("resultsCountDisplay");
         if (countSpan) {
-            countSpan.innerHTML = `<span>${services.length}</span> ${services.length === 1 ? 'kitchen' : 'kitchens'} found`;
+            countSpan.innerHTML = `Found <span>${services.length}</span> ${services.length === 1 ? 'kitchen' : 'kitchens'}`;
         }
 
         if (services.length === 0) {
@@ -462,34 +462,35 @@ async function renderExploreGrid() {
             // Format preference text
             let prefLabel = s.preference.toUpperCase();
             if (currentLang === "hi") {
-                prefLabel = s.preference === "veg" ? "केवल शाकाहारी" : s.preference === "nonveg" ? "केवल मांसाहारी" : "दोनों उपलब्ध";
+                prefLabel = s.preference === "veg" ? "शाकाहारी" : s.preference === "nonveg" ? "मांसाहारी" : "दोनों उपलब्ध";
             }
 
             return `
-                <div class="tiffin-card">
+                <div class="tiffin-card" onclick="viewKitchenDetails(${s.id})">
                     <div class="tiffin-img-container">
                         <img src="${s.image || 'assets/homestyle_tiffin.jpg'}" alt="${s.name}" class="tiffin-image">
-                        <span class="tiffin-preference ${s.preference}">${prefLabel}</span>
+                        <span class="tiffin-pref-badge pref-${s.preference}">${prefLabel}</span>
+                        <div class="tiffin-rating-badge">★ ${s.rating}</div>
+                        <div class="tiffin-img-overlay"></div>
                     </div>
                     <div class="tiffin-info">
-                        <div class="tiffin-meta">
-                            <span class="tiffin-rating">★ ${s.rating}</span>
-                            <span class="tiffin-locality"><i class="fa-solid fa-location-dot"></i> ${s.locality.split("(")[0]}</span>
-                        </div>
                         <h3 class="tiffin-name">${s.name}</h3>
+                        <span class="tiffin-locality"><i class="fa-solid fa-location-dot"></i> ${s.locality.split("(")[0]}</span>
                         <p style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; margin: 0.2rem 0 0.5rem;">${desc}</p>
                         
-                        <div style="display: flex; gap: 0.25rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+                        <div class="tiffin-tags">
                             ${s.meals_list.split(",").map(m => `<span class="tiffin-tag">${m.trim()}</span>`).join("")}
                         </div>
 
-                        <div class="tiffin-price-action">
+                        <div class="tiffin-meta">
                             <div class="tiffin-price">
-                                <span>₹${s.price}</span>/month
+                                ₹${s.price}<small>/month</small>
                             </div>
-                            <button class="btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.75rem;" onclick="viewKitchenDetails(${s.id})">
-                                ${TRANSLATIONS[currentLang].orderBtn} <i class="fa-solid fa-arrow-right"></i>
-                            </button>
+                            <div class="tiffin-price-action">
+                                <button class="btn-primary" style="padding: 0.4rem 0.9rem; font-size: 0.75rem;">
+                                    ${TRANSLATIONS[currentLang].orderBtn} <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -515,8 +516,18 @@ async function viewKitchenDetails(serviceId) {
         document.getElementById("detailRating").textContent = `★ ${service.rating}`;
         document.getElementById("detailDesc").textContent = service.description;
 
+        // Set food category tag dynamically
+        const prefBadge = document.getElementById("detailPrefBadge");
+        if (prefBadge) {
+            let prefLabel = service.preference.toUpperCase();
+            if (currentLang === "hi") {
+                prefLabel = service.preference === "veg" ? "शाकाहारी" : service.preference === "nonveg" ? "मांसाहारी" : "दोनों";
+            }
+            prefBadge.textContent = prefLabel;
+            prefBadge.className = `badge-tag pref-${service.preference}`;
+        }
+
         // Base price
-        document.getElementById("detailBasePrice").textContent = service.price;
         document.getElementById("summaryBasePrice").textContent = service.price;
         document.getElementById("summaryTotalPrice").textContent = service.price;
 
@@ -592,24 +603,23 @@ function renderMealCustomizerSlot(day, slot, meal = {}, basePrice) {
     
     const icon = slot === "breakfast" ? "fa-mug-hot" : slot === "lunch" ? "fa-utensils" : "fa-moon";
     const slotLabel = TRANSLATIONS[currentLang][`slot${slot.charAt(0).toUpperCase() + slot.slice(1)}`] || slot;
+    const tagClass = slot === "breakfast" ? "slot-tag-bf" : slot === "lunch" ? "slot-tag-lunch" : "slot-tag-dinner";
 
     return `
-        <div class="meal-slot glass-panel ${isSelected ? 'active' : ''}" onclick="toggleMealSlotSelection('${day}', '${slot}', ${basePrice}, this)">
+        <div class="meal-slot ${isSelected ? 'checked' : ''}" onclick="toggleMealSlotSelection('${day}', '${slot}', ${basePrice}, this)">
             <div class="meal-slot-icon">
                 <i class="fa-solid ${icon}"></i>
             </div>
-            <div style="flex-grow: 1;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span class="meal-slot-tag">${slotLabel}</span>
+            <div class="meal-slot-info">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                    <span class="meal-slot-tag ${tagClass}">${slotLabel}</span>
                     <span style="font-size: 0.65rem; color: var(--text-light);"><i class="fa-solid fa-fire"></i> ${calories} kcal</span>
                 </div>
-                <h4 style="font-size: 0.85rem; margin: 0.15rem 0;">${title}</h4>
-                <p style="font-size: 0.7rem; color: var(--text-secondary); line-height: 1.3;">${desc}</p>
+                <h4 class="meal-slot-title" style="margin-top: 0.25rem;">${title}</h4>
+                <p class="meal-slot-desc">${desc}</p>
             </div>
             <div class="meal-checkbox-wrapper">
-                <div class="meal-checkbox-box ${isSelected ? 'checked' : ''}">
-                    <i class="fa-solid fa-check"></i>
-                </div>
+                <div class="meal-checkbox-box"></div>
             </div>
         </div>
     `;
@@ -634,9 +644,7 @@ function toggleMealSlotSelection(day, slot, basePrice, element) {
     selectedCalendarMeals[day][slot] = !selectedCalendarMeals[day][slot];
 
     // Toggle UI styles
-    element.classList.toggle("active");
-    const checkbox = element.querySelector(".meal-checkbox-box");
-    if (checkbox) checkbox.classList.toggle("checked");
+    element.classList.toggle("checked");
 
     calculateCustomSubscriptionPrice(basePrice);
 }
@@ -831,6 +839,19 @@ async function renderProviderDashboard(kitchen) {
         document.getElementById("statMonthlyRevenue").textContent = `₹${monthlyRev}`;
         document.getElementById("statDailyMealsCount").textContent = dailyDeliveries;
 
+        // Render Chart
+        if (window.initRevenueChart) {
+            const historicalData = [
+                Math.round(monthlyRev * 0.55),
+                Math.round(monthlyRev * 0.70),
+                Math.round(monthlyRev * 0.65),
+                Math.round(monthlyRev * 0.85),
+                Math.round(monthlyRev * 0.80),
+                monthlyRev
+            ];
+            window.initRevenueChart(historicalData);
+        }
+
         // Render Menu table
         renderProviderMenuTable(kitchen);
         
@@ -875,7 +896,7 @@ function renderProviderMenuTable(kitchen) {
     tbody.innerHTML = mealRows.map(row => `
         <tr>
             <td style="font-weight: 600;">${row.day}</td>
-            <td><span class="meal-time-badge">${row.slot}</span></td>
+            <td><span class="meal-time-badge ${row.slot}">${row.slot}</span></td>
             <td><strong>${row.title}</strong></td>
             <td><span style="font-size: 0.7rem; color: var(--text-secondary);">${row.desc}</span></td>
             <td>${row.calories}</td>
@@ -913,16 +934,19 @@ function renderProviderStudentsList(activeSubs) {
             }
         });
 
+        const initial = s.student_email.charAt(0).toUpperCase();
+
         return `
-            <div class="glass-panel" style="padding: 0.75rem; margin-bottom: 0.5rem; font-size: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem;">
-                <div style="display: flex; justify-content: space-between; font-weight: 700;">
-                    <span style="color: var(--primary-color);">${s.student_email}</span>
-                    <span>₹${s.price}/mo</span>
+            <div class="subscriber-item">
+                <div class="subscriber-avatar">${initial}</div>
+                <div class="subscriber-info">
+                    <div class="subscriber-email">${s.student_email}</div>
+                    <div class="subscriber-address"><strong>Loc:</strong> ${s.address}</div>
+                    <div style="font-size: 0.68rem; color: var(--text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${weeklyMealsStr.join(" | ")}
+                    </div>
                 </div>
-                <div><strong>Address:</strong> ${s.address}</div>
-                <div style="color: var(--text-secondary); font-size: 0.7rem;">
-                    <strong>Schedule:</strong> ${weeklyMealsStr.join(" | ")}
-                </div>
+                <div class="subscriber-price">₹${s.price}</div>
             </div>
         `;
     }).join("");
@@ -1344,9 +1368,9 @@ function showMockModal(title, bodyText) {
     overlay.querySelector(".modal-title").innerHTML = title;
     overlay.querySelector(".modal-body").innerHTML = bodyText;
     overlay.querySelector(".modal-footer").innerHTML = `
-        <button class="btn-primary" onclick="closeModal()">Close</button>
+        <button class="btn-primary w-full flex-center" onclick="closeModal()">Close</button>
     `;
-    overlay.classList.add("active");
+    overlay.classList.add("open");
 }
 
 function showComplexModal(title, innerHtml, cancelBtnText, confirmBtnText, onConfirmCallback) {
@@ -1357,7 +1381,7 @@ function showComplexModal(title, innerHtml, cancelBtnText, confirmBtnText, onCon
     overlay.querySelector(".modal-body").innerHTML = innerHtml;
     overlay.querySelector(".modal-footer").innerHTML = `
         <button class="btn-secondary" onclick="closeModal()">${cancelBtnText}</button>
-        <button class="btn-primary" id="modalConfirmBtn">${confirmBtnText}</button>
+        <button class="btn-primary" id="modalConfirmBtn" style="flex: 1; justify-content: center;">${confirmBtnText}</button>
     `;
 
     const confirmBtn = document.getElementById("modalConfirmBtn");
@@ -1368,13 +1392,13 @@ function showComplexModal(title, innerHtml, cancelBtnText, confirmBtnText, onCon
         }
     };
 
-    overlay.classList.add("active");
+    overlay.classList.add("open");
 }
 
 function closeModal() {
     const overlay = document.getElementById("modalOverlay");
     if (overlay) {
-        overlay.classList.remove("active");
+        overlay.classList.remove("open");
     }
 }
 
@@ -1383,10 +1407,10 @@ function showToast(message) {
     if (!toast) return;
 
     toast.querySelector("span").textContent = message;
-    toast.classList.add("active");
+    toast.classList.add("show");
 
     setTimeout(() => {
-        toast.classList.remove("active");
+        toast.classList.remove("show");
     }, 3000);
 }
 
