@@ -1,10 +1,21 @@
 import sqlite3
 import json
 import os
+import secrets
+from werkzeug.security import generate_password_hash, check_password_hash
 from flask import Flask, request, jsonify, session, send_from_directory
 
 app = Flask(__name__, static_folder='.', template_folder='.')
-app.secret_key = os.environ.get('SECRET_KEY', 'tiffinfood_super_secret_key_dev')
+# Use SECRET_KEY from the environment; otherwise generate a random per-process key
+# (sessions then reset on restart, which is safe, but set SECRET_KEY in production).
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE') == '1',  # set COOKIE_SECURE=1 behind HTTPS
+)
+
+ALLOWED_ROLES = {'student', 'provider'}
 
 DATABASE = 'tiffinfood.db'
 
@@ -12,6 +23,30 @@ def get_db():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
+
+@app.before_request
+def csrf_guard():
+    # SameSite cookies already block most cross-site posts; additionally require JSON
+    # for state-changing API calls, which a cross-site HTML form cannot send.
+    if request.method == 'POST' and request.path.startswith('/api/'):
+        if not request.is_json:
+            return jsonify({"success": False, "message": "JSON body required."}), 415
+
+def json_body():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+def compute_price(base_price, meals):
+    # Mirrors the client formula: skipped weekly slots deduct Rs.130 each, min Rs.1200.
+    total = selected = 0
+    for day_meals in (meals or {}).values():
+        if not isinstance(day_meals, dict):
+            continue
+        for chosen in day_meals.values():
+            total += 1
+            if chosen:
+                selected += 1
+    return max(1200, base_price - (total - selected) * 130)
 
 def init_db():
     with sqlite3.connect(DATABASE) as conn:
@@ -60,6 +95,13 @@ def init_db():
         ''')
         conn.commit()
 
+        # Migrate any legacy plaintext passwords to hashes
+        cursor.execute("SELECT id, password FROM users")
+        for uid, pw in cursor.fetchall():
+            if not pw.startswith(('scrypt:', 'pbkdf2:')):
+                cursor.execute("UPDATE users SET password = ? WHERE id = ?", (generate_password_hash(pw), uid))
+        conn.commit()
+
         # --- SEEDING DEFAULT USERS & KITCHENS ---
         cursor.execute("SELECT COUNT(*) FROM users")
         if cursor.fetchone()[0] == 0:
@@ -70,6 +112,7 @@ def init_db():
                 ("kotamess@gmail.com", "password", "provider"),
                 ("tadka@gmail.com", "password", "provider")
             ]
+            users = [(e, generate_password_hash(p), r) for e, p, r in users]
             cursor.executemany("INSERT INTO users (email, password, role) VALUES (?, ?, ?)", users)
             
             # Default weekly menus
@@ -148,40 +191,47 @@ def assets(filename):
 # --- AUTHENTICATION ENDPOINTS ---
 @app.route('/api/auth/register', methods=['POST'])
 def register():
-    data = request.json
-    email = data.get('email', '').strip().lower()
-    password = data.get('password', '')
+    data = json_body()
+    email = str(data.get('email', '')).strip().lower()
+    password = str(data.get('password', ''))
     role = data.get('role', 'student')
 
     if not email or not password:
         return jsonify({"success": False, "message": "Email and Password are required."}), 400
+    if role not in ALLOWED_ROLES:
+        return jsonify({"success": False, "message": "Invalid role."}), 400
+    if len(password) < 6:
+        return jsonify({"success": False, "message": "Password must be at least 6 characters."}), 400
 
     try:
         conn = get_db()
         cursor = conn.cursor()
-        cursor.execute("INSERT INTO users (email, password, role) VALUES (?, ?, ?)", (email, password, role))
+        cursor.execute("INSERT INTO users (email, password, role) VALUES (?, ?, ?)", (email, generate_password_hash(password), role))
         conn.commit()
         
+        session.clear()
         session['user_email'] = email
         session['user_role'] = role
         return jsonify({"success": True, "user": {"email": email, "role": role}})
     except sqlite3.IntegrityError:
         return jsonify({"success": False, "message": "Email is already registered."}), 400
     except Exception as e:
-        return jsonify({"success": False, "message": str(e)}), 500
+        app.logger.exception("register failed")
+        return jsonify({"success": False, "message": "Registration failed."}), 500
 
 @app.route('/api/auth/login', methods=['POST'])
 def login():
-    data = request.json
-    email = data.get('email', '').strip().lower()
-    password = data.get('password', '')
+    data = json_body()
+    email = str(data.get('email', '')).strip().lower()
+    password = str(data.get('password', ''))
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ? AND password = ?", (email, password))
+    cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
     user = cursor.fetchone()
 
-    if user:
+    if user and check_password_hash(user['password'], password):
+        session.clear()
         session['user_email'] = user['email']
         session['user_role'] = user['role']
         return jsonify({"success": True, "user": {"email": user['email'], "role": user['role']}})
@@ -211,17 +261,24 @@ def onboard():
     if 'user_email' not in session or session.get('user_role') != 'provider':
         return jsonify({"success": False, "message": "Unauthorized"}), 401
     
-    data = request.json
+    data = json_body()
     provider_email = session['user_email']
     name = data.get('name')
     locality = data.get('locality')
-    price = int(data.get('price', 0))
+    if not name or not locality:
+        return jsonify({"success": False, "message": "Name and locality are required."}), 400
+    try:
+        price = int(data.get('price', 0))
+        latitude = float(data.get('latitude', 22.7196))
+        longitude = float(data.get('longitude', 75.8577))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid numeric value."}), 400
+    if price <= 0:
+        return jsonify({"success": False, "message": "Price must be positive."}), 400
     description = data.get('description', '')
     preference = data.get('preference', 'both')
     image = data.get('image', 'assets/homestyle_tiffin.jpg')
     meals_list = data.get('meals_list', 'Lunch, Dinner')
-    latitude = float(data.get('latitude', 22.7196))
-    longitude = float(data.get('longitude', 75.8577))
     
     # Initialize basic weekly menu if creating new
     weekly_menu_default = {day: {"breakfast": {}, "lunch": {}, "dinner": {}} for day in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
@@ -312,10 +369,10 @@ def save_menu():
     if 'user_email' not in session or session.get('user_role') != 'provider':
         return jsonify({"success": False, "message": "Unauthorized"}), 401
         
-    data = request.json
+    data = json_body()
     weekly_menu = data.get('weekly_menu')
-    
-    if not weekly_menu:
+
+    if not weekly_menu or not isinstance(weekly_menu, dict):
         return jsonify({"success": False, "message": "Menu data missing"}), 400
         
     conn = get_db()
@@ -365,15 +422,25 @@ def create_subscription():
     if 'user_email' not in session or session.get('user_role') != 'student':
         return jsonify({"success": False, "message": "Unauthorized"}), 401
         
-    data = request.json
+    data = json_body()
     student_email = session['user_email']
-    service_id = int(data.get('service_id'))
-    price = int(data.get('price'))
+    try:
+        service_id = int(data.get('service_id'))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid kitchen."}), 400
     meals = data.get('meals') # JSON object
-    address = data.get('address', '')
-    
+    address = str(data.get('address', '')).strip()
+    if not isinstance(meals, dict) or not address:
+        return jsonify({"success": False, "message": "Meals and address are required."}), 400
+
     conn = get_db()
     cursor = conn.cursor()
+    cursor.execute("SELECT price FROM services WHERE id = ?", (service_id,))
+    service = cursor.fetchone()
+    if not service:
+        return jsonify({"success": False, "message": "Kitchen not found"}), 404
+    # Price is computed server-side; any client-supplied price is ignored.
+    price = compute_price(service['price'], meals)
     cursor.execute("""
         INSERT INTO subscriptions (student_email, service_id, price, meals, address, status)
         VALUES (?, ?, ?, ?, ?, 'active')
@@ -386,14 +453,22 @@ def update_sub_address():
     if 'user_email' not in session:
         return jsonify({"success": False, "message": "Unauthorized"}), 401
         
-    data = request.json
-    sub_id = int(data.get('sub_id'))
-    address = data.get('address', '')
-    
+    data = json_body()
+    try:
+        sub_id = int(data.get('sub_id'))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid subscription."}), 400
+    address = str(data.get('address', '')).strip()
+    if not address:
+        return jsonify({"success": False, "message": "Address is required."}), 400
+
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("UPDATE subscriptions SET address = ? WHERE id = ?", (address, sub_id))
+    cursor.execute("UPDATE subscriptions SET address = ? WHERE id = ? AND student_email = ?",
+                   (address, sub_id, session['user_email']))
     conn.commit()
+    if cursor.rowcount == 0:
+        return jsonify({"success": False, "message": "Subscription not found"}), 404
     return jsonify({"success": True})
 
 @app.route('/api/subscriptions/cancel', methods=['POST'])
@@ -401,13 +476,19 @@ def cancel_subscription():
     if 'user_email' not in session:
         return jsonify({"success": False, "message": "Unauthorized"}), 401
         
-    data = request.json
-    sub_id = int(data.get('sub_id'))
-    
+    data = json_body()
+    try:
+        sub_id = int(data.get('sub_id'))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid subscription."}), 400
+
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("UPDATE subscriptions SET status = 'cancelled' WHERE id = ?", (sub_id,))
+    cursor.execute("UPDATE subscriptions SET status = 'cancelled' WHERE id = ? AND student_email = ?",
+                   (sub_id, session['user_email']))
     conn.commit()
+    if cursor.rowcount == 0:
+        return jsonify({"success": False, "message": "Subscription not found"}), 404
     return jsonify({"success": True})
 
 if __name__ == '__main__':
