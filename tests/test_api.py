@@ -11,6 +11,7 @@ import app as tiffin  # noqa: E402
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(tiffin, 'DATABASE', str(tmp_path / 'test.db'))
+    monkeypatch.setattr(tiffin, 'DEMO_MODE', True)
     tiffin.LOGIN_FAILS.clear()
     tiffin.init_db()
     return tiffin.app.test_client()
@@ -129,3 +130,23 @@ def test_upload_rejects_non_images(client):
                       headers={'X-Requested-With': 'XMLHttpRequest'}, content_type='multipart/form-data')
     assert res.status_code == 400
     assert client.post('/api/upload', data={}, content_type='multipart/form-data').status_code == 400  # no header
+
+
+def test_no_demo_accounts_without_demo_mode(tmp_path, monkeypatch):
+    monkeypatch.setattr(tiffin, 'DATABASE', str(tmp_path / 'prod.db'))
+    monkeypatch.setattr(tiffin, 'DEMO_MODE', False)
+    tiffin.init_db()
+    assert tiffin.get_db().execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+
+
+def test_purge_demo_accounts_keeps_changed_passwords(tmp_path, monkeypatch):
+    monkeypatch.setattr(tiffin, 'DATABASE', str(tmp_path / 'purge.db'))
+    monkeypatch.setattr(tiffin, 'DEMO_MODE', True)
+    tiffin.init_db()
+    conn = tiffin.get_db()
+    conn.execute("UPDATE users SET password = ? WHERE email = 'tadka@gmail.com'",
+                 (tiffin.generate_password_hash('changed-by-owner'),))
+    conn.commit()
+    assert tiffin.purge_demo_accounts() == 3
+    left = [r[0] for r in tiffin.get_db().execute("SELECT email FROM users")]
+    assert left == ['tadka@gmail.com']

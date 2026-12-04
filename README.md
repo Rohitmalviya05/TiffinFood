@@ -23,10 +23,10 @@ Requires Python 3.9+.
 
 ```bash
 pip install -r requirements.txt
-python app.py
+DEMO_MODE=1 python app.py      # Windows PowerShell: $env:DEMO_MODE=1; python app.py
 ```
 
-Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created, migrated and seeded on first start.
+Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created and migrated on first start. With `DEMO_MODE=1` it is also seeded with demo accounts and kitchens; without it the database starts empty (use this for production).
 
 > Opening `index.html` directly will not work: the app needs the Flask API.
 
@@ -36,7 +36,8 @@ Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created
 |---|---|
 | `SECRET_KEY` | Session signing key. **Set this in production.** If unset, a random key is generated at startup (sessions reset on restart). |
 | `COOKIE_SECURE=1` | Mark the session cookie `Secure`. Set when serving over HTTPS. |
-| `DEMO_MODE=1` | Show the demo-login hint on the login page (on automatically with `FLASK_ENV=development`). |
+| `DEMO_MODE=1` | Seed demo accounts/kitchens on an empty database and show the demo-login hint (on automatically with `FLASK_ENV=development`). **Never set on a public deployment.** |
+| `PURGE_DEMO=1` | One-off cleanup: on startup, delete the built-in demo accounts (and their kitchens/subscriptions) that still use the default password. Remove the variable afterwards. |
 | `PORT` | Port to listen on (default `8000`). |
 | `FLASK_ENV=development` | Enables Flask debug mode. |
 
@@ -44,7 +45,7 @@ Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created
 
 ## 🚀 Demo Accounts
 
-Seeded on first run (password for all: `password`). **Change or delete these before any public deployment.**
+Only created when `DEMO_MODE=1` (password for all: `password`).
 
 | Role | Email |
 |---|---|

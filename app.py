@@ -195,8 +195,9 @@ def init_db():
         conn.commit()
 
         # --- SEEDING DEFAULT USERS & KITCHENS ---
+        # Demo accounts/kitchens are only seeded when DEMO_MODE is on (never on a public deployment).
         cursor.execute("SELECT COUNT(*) FROM users")
-        if cursor.fetchone()[0] == 0:
+        if DEMO_MODE and cursor.fetchone()[0] == 0:
             # Seed users
             users = [
                 ("student@gmail.com", "password", "student"),
@@ -260,8 +261,35 @@ def init_db():
             """, services)
             conn.commit()
 
+DEMO_EMAILS = ("student@gmail.com", "provider@gmail.com", "kotamess@gmail.com", "tadka@gmail.com")
+
+
+def purge_demo_accounts():
+    """Remove built-in demo accounts that still use the default password.
+
+    Opt-in (PURGE_DEMO=1) so nothing is deleted unless the owner asks. Accounts whose
+    password was changed are left alone. Returns the number of accounts removed.
+    """
+    removed = 0
+    with sqlite3.connect(DATABASE) as conn:
+        conn.row_factory = sqlite3.Row
+        for email in DEMO_EMAILS:
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not user or not check_password_hash(user['password'], 'password'):
+                continue
+            conn.execute("DELETE FROM subscriptions WHERE student_email = ? OR service_id IN "
+                         "(SELECT id FROM services WHERE provider_email = ?)", (email, email))
+            conn.execute("DELETE FROM services WHERE provider_email = ?", (email,))
+            conn.execute("DELETE FROM users WHERE id = ?", (user['id'],))
+            removed += 1
+        conn.commit()
+    return removed
+
+
 # Initialize database on startup
 init_db()
+if os.environ.get('PURGE_DEMO') == '1' and not DEMO_MODE:
+    print(f"PURGE_DEMO: removed {purge_demo_accounts()} demo account(s)")
 
 
 # ---------------------------------------------------------------- static files
