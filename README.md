@@ -1,21 +1,19 @@
 # 🍱 TiffinFood
 
-TiffinFood is a mobile-first tiffin and mess-service marketplace for coaching-hub students and hostelers in cities like Indore and Kota. It is a Flask + SQLite backend serving a vanilla-JS single-page app, with an optional Capacitor wrapper for Android.
-
-The UI uses a light green, organic theme and supports English and Hindi.
+TiffinFood is a mobile-first tiffin and mess-service marketplace for coaching-hub students and hostelers in cities like Indore and Kota. It is a Flask + SQLite backend serving a vanilla-JS (ES modules) single-page app, with an optional Capacitor wrapper for Android. The UI is available in English and Hindi.
 
 ---
 
-## ✨ Key Features
+## ✨ Features
 
-* **🎓 Student side**
-  * Browse verified home kitchens and mess services; filter by locality, price, veg / non-veg and meal slot.
-  * Customize a weekly menu (skip meal slots) and see the monthly price update live.
-  * Subscribe with a delivery address, update the address, or cancel from the subscriptions board.
-* **👩‍🍳 Provider side**
-  * Onboard a kitchen: name, locality, price, description, food preference, meal slots.
-  * Edit the weekly breakfast / lunch / dinner menu.
-  * View active subscribers and revenue, and contact students via WhatsApp.
+* **Students**
+  * Browse kitchens; search, filter (city, budget, veg / non-veg, meal slots) and sort. Filters live in the URL, so refresh and back/forward work.
+  * Build a weekly plan by toggling meals. **Price is proportional to the meals chosen** (full plan = the kitchen's price).
+  * Subscribe with a start date and delivery address; **pause, resume**, change address or cancel from *My Subscriptions*.
+* **Providers**
+  * Set up and edit a kitchen: photo upload, WhatsApp number, price, meal slots, open/closed switch.
+  * Dashboard: real subscriber, revenue and delivery numbers, a 6-month revenue chart, **today's deliveries** per meal slot, inline menu editor (with copy-day), student list with search and CSV export.
+* **Accounts:** login / register with validation, return-to-page after login, role-based route guards, profile page (phone, change password).
 
 ---
 
@@ -28,9 +26,9 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created and seeded on first start.
+Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created, migrated and seeded on first start.
 
-> Opening `index.html` directly or using `python -m http.server` will not work: the app needs the Flask API.
+> Opening `index.html` directly will not work: the app needs the Flask API.
 
 ### Configuration (environment variables)
 
@@ -38,6 +36,7 @@ Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created
 |---|---|
 | `SECRET_KEY` | Session signing key. **Set this in production.** If unset, a random key is generated at startup (sessions reset on restart). |
 | `COOKIE_SECURE=1` | Mark the session cookie `Secure`. Set when serving over HTTPS. |
+| `DEMO_MODE=1` | Show the demo-login hint on the login page (on automatically with `FLASK_ENV=development`). |
 | `PORT` | Port to listen on (default `8000`). |
 | `FLASK_ENV=development` | Enables Flask debug mode. |
 
@@ -45,23 +44,35 @@ Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created
 
 ## 🚀 Demo Accounts
 
-Seeded on first run (password for all: `password`):
+Seeded on first run (password for all: `password`). **Change or delete these before any public deployment.**
 
 | Role | Email |
 |---|---|
 | Student | `student@gmail.com` |
 | Provider | `provider@gmail.com`, `kotamess@gmail.com`, `tadka@gmail.com` |
 
+Seeded kitchens have no WhatsApp number; providers add theirs from *Edit kitchen*.
+
+---
+
+## 🧪 Tests
+
+```bash
+pip install pytest
+python -m pytest -q
+```
+
+Backend tests cover auth, rate limiting, pricing, subscription ownership and lifecycle, provider access, uploads and the privacy of the services API.
+
 ---
 
 ## 🔒 Security Notes
 
-* Passwords are stored hashed (Werkzeug). Legacy plaintext rows are migrated automatically on startup.
-* Subscription price is computed on the server; any client-supplied price is ignored.
-* Users can only change or cancel their own subscriptions.
-* Registration accepts only the `student` and `provider` roles, with a 6-character minimum password.
-* State-changing API calls require a JSON body, and session cookies are `HttpOnly` and `SameSite=Lax`.
-* Not yet implemented: login rate limiting and full CSRF tokens. Change the demo passwords before any public deployment.
+* Passwords are hashed (Werkzeug); legacy plaintext rows are migrated on startup. Login is rate-limited (5 failures → 60 s lock per IP + email).
+* Prices are computed on the server; users can only change their own subscriptions; providers only see their own kitchen and students. Provider emails are never exposed by the public API.
+* All user-generated text is escaped before it is rendered; uploads are validated by file signature (JPG / PNG / WEBP, max 3 MB) and stored under random names.
+* State-changing API calls require JSON (or an `X-Requested-With` header for uploads); session cookies are `HttpOnly` and `SameSite=Lax`.
+* Not yet implemented: full CSRF tokens, forgot-password by email, online payments.
 
 ---
 
@@ -69,21 +80,33 @@ Seeded on first run (password for all: `password`):
 
 ```text
 tiffin-connect/
-├── assets/                 # Food photos and app icons
-├── app.py                  # Flask API, SQLite schema, seed data, static file serving
-├── app.js                  # SPA router, views, customizer, dashboards
-├── index.html              # SPA markup
+├── app.py                  # Flask API, SQLite schema + migrations, seed data
+├── index.html              # SPA markup (all views)
 ├── style.css               # Theme and layout
-├── requirements.txt        # Python dependencies
-├── Procfile                # gunicorn entry for Render/Heroku-style hosts
-├── package.json            # Capacitor dependencies
-├── capacitor.config.json   # Capacitor settings
+├── js/
+│   ├── main.js             # Entry point, global actions
+│   ├── router.js           # Hash router, role guards, return-to
+│   ├── core.js             # API client, escaping, toast/modal, helpers
+│   ├── i18n.js             # English / Hindi strings
+│   ├── auth.js             # Login, register, session, profile
+│   ├── student.js          # Home, explore, kitchen detail, subscriptions
+│   └── provider.js         # Kitchen setup, dashboard, menu, students
+├── tests/test_api.py       # Backend tests
+├── assets/                 # Photos and icons
+├── uploads/                # Provider-uploaded photos (created at runtime, not tracked)
+├── requirements.txt, Procfile
+├── package.json, capacitor.config.json
+├── DESIGN.md               # Audit, design and roadmap
 └── README.md
 ```
+
+### Translations
+
+Add strings to **both** `EN` and `HI` in `js/i18n.js`. Static text uses `data-i18n="key"` in `index.html`; dynamic text uses `t('key', { vars })`.
 
 ---
 
 ## 🌐 Deployment
 
-* **Web:** deploy `app.py` with gunicorn (`Procfile`). Set `SECRET_KEY` and `COOKIE_SECURE=1`. SQLite lives on local disk, so use a persistent volume or move to a hosted database if data must survive redeploys.
+* **Web:** deploy `app.py` with gunicorn (`Procfile`). Set `SECRET_KEY` and `COOKIE_SECURE=1`. SQLite and `uploads/` live on local disk, so use a persistent volume (or move to a hosted database and object storage) if data must survive redeploys.
 * **Android (Capacitor):** the app calls relative `/api/...` URLs and `webDir` is `"."`, which would bundle backend files. Before building an APK, point the API calls at your deployed server URL and use a dedicated web directory.
