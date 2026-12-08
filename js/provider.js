@@ -153,7 +153,11 @@ async function loadOverview() {
 function drawChart(labels, data) {
   const canvas = $('#revenueChart');
   if (!window.Chart || !canvas) return;
-  if (chart) chart.destroy();
+  if (chart) { chart.destroy(); chart = null; }
+  const empty = data.every((v) => !v);
+  canvas.hidden = empty;
+  $('#chartEmpty').hidden = !empty;
+  if (empty) return;
   const css = getComputedStyle(document.documentElement);
   const primary = css.getPropertyValue('--primary').trim() || '#22C55E';
   const muted = css.getPropertyValue('--text-light').trim() || '#638E74';
@@ -166,7 +170,7 @@ function drawChart(labels, data) {
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `₹${c.parsed.y}` } } },
       scales: {
         x: { grid: { display: false }, ticks: { color: muted, font: { size: 10 } } },
-        y: { beginAtZero: true, grid: { color: 'rgba(5,46,22,0.06)' }, ticks: { color: muted, font: { size: 10 }, callback: (v) => `₹${v}` } },
+        y: { beginAtZero: true, grid: { color: 'rgba(5,46,22,0.06)' }, ticks: { precision: 0, color: muted, font: { size: 10 }, callback: (v) => `₹${v}` } },
       },
     },
   });

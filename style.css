@@ -1527,3 +1527,5 @@ button.meal-slot { width: 100%; text-align: left; font: inherit; color: inherit;
 .provider-sidebar { overflow-x: auto; scrollbar-width: none; }
 .provider-sidebar::-webkit-scrollbar { display: none; }
 .provider-nav-item { white-space: nowrap; padding-left: 0.85rem; padding-right: 0.85rem; font-size: 0.78rem; }
+
+.chart-empty { padding: 3.5rem 0.5rem; }
