@@ -9,7 +9,10 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask import Flask, request, jsonify, session, send_from_directory
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOAD_DIR = os.path.join(BASE_DIR, 'uploads')
+# Where the database and uploaded photos live. On Render, attach a persistent disk and set
+# DATA_DIR to its mount path (e.g. /var/data) so data survives deploys.
+DATA_DIR = os.environ.get('DATA_DIR') or BASE_DIR
+UPLOAD_DIR = os.path.join(DATA_DIR, 'uploads')
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 app = Flask(__name__, static_folder=None)
@@ -26,7 +29,7 @@ app.config.update(
 ALLOWED_ROLES = {'student', 'provider'}
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 SLOTS = ["breakfast", "lunch", "dinner"]
-DATABASE = os.path.join(BASE_DIR, 'tiffinfood.db')
+DATABASE = os.path.join(DATA_DIR, 'tiffinfood.db')
 DEMO_MODE = os.environ.get('DEMO_MODE', '1' if os.environ.get('FLASK_ENV') == 'development' else '0') == '1'
 
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')

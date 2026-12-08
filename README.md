@@ -38,6 +38,7 @@ Open **http://localhost:8000**. The SQLite database (`tiffinfood.db`) is created
 | `COOKIE_SECURE=1` | Mark the session cookie `Secure`. Set when serving over HTTPS. |
 | `DEMO_MODE=1` | Seed demo accounts/kitchens on an empty database and show the demo-login hint (on automatically with `FLASK_ENV=development`). **Never set on a public deployment.** |
 | `PURGE_DEMO=1` | One-off cleanup: on startup, delete the built-in demo accounts (and their kitchens/subscriptions) that still use the default password. Remove the variable afterwards. |
+| `DATA_DIR` | Folder for `tiffinfood.db` and `uploads/` (default: the project folder). Set to your persistent-disk mount path in production. |
 | `PORT` | Port to listen on (default `8000`). |
 | `FLASK_ENV=development` | Enables Flask debug mode. |
 
@@ -109,5 +110,8 @@ Add strings to **both** `EN` and `HI` in `js/i18n.js`. Static text uses `data-i1
 
 ## 🌐 Deployment
 
-* **Web:** deploy `app.py` with gunicorn (`Procfile`). Set `SECRET_KEY` and `COOKIE_SECURE=1`. SQLite and `uploads/` live on local disk, so use a persistent volume (or move to a hosted database and object storage) if data must survive redeploys.
+* **Web (Render):** deploy `app.py` with gunicorn (`Procfile`) and set `SECRET_KEY` and `COOKIE_SECURE=1`. Render's disk is wiped on every deploy, so to keep data:
+  1. Use a paid instance and add a **Disk** (Service → Disks) mounted at `/var/data`.
+  2. Set the environment variable `DATA_DIR=/var/data`.
+  3. Redeploy. The database and uploads now live on the disk and survive deploys. (A service with a disk runs a single instance, so keep gunicorn at one worker.)
 * **Android (Capacitor):** the app calls relative `/api/...` URLs and `webDir` is `"."`, which would bundle backend files. Before building an APK, point the API calls at your deployed server URL and use a dedicated web directory.
