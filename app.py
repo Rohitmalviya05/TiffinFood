@@ -323,7 +323,15 @@ def uploads(filename):
 
 @app.route('/api/config', methods=['GET'])
 def config():
-    return jsonify({"demo": DEMO_MODE})
+    # "storage" lets the owner confirm a persistent disk is really in use (no paths are exposed).
+    return jsonify({
+        "demo": DEMO_MODE,
+        "storage": {
+            "custom_dir": os.path.abspath(DATA_DIR) != os.path.abspath(BASE_DIR),
+            "is_mount": os.path.ismount(DATA_DIR),
+            "db_exists": os.path.exists(DATABASE),
+        },
+    })
 
 
 # ---------------------------------------------------------------- auth
